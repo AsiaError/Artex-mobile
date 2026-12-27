@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ARTEX Mobile</string>
+    <string name="notif_channel_name">ARTEX Background Engine</string>
+    <string name="notif_channel_desc">Keeps PostgreSQL and ARTEX backend running in the background</string>
+</resources>

@@ -1,0 +1,102 @@
+diff --git a/web/src/app/globals.css b/web/src/app/globals.css
+index 73ca2b6..d9ea1cd 100644
+--- a/web/src/app/globals.css
++++ b/web/src/app/globals.css
+@@ -293,3 +293,67 @@ html {
+ :root:not(.dark) .react-flow {
+   color-scheme: light;
+ }
++
++/* Mobile & Android WebView responsive adjustments */
++html,
++body {
++  max-width: 100vw;
++  overflow-x: hidden;
++  -webkit-text-size-adjust: 100%;
++  -webkit-tap-highlight-color: transparent;
++}
++
++@media (max-width: 768px) {
++  body {
++    padding-left: env(safe-area-inset-left);
++    padding-right: env(safe-area-inset-right);
++  }
++
++  main,
++  [data-slot="sidebar-inset"],
++  [data-slot="sidebar-inset"] > * {
++    min-width: 0;
++    max-width: 100%;
++  }
++
++  /* Make wide data tables smoothly horizontally scrollable instead of overflowing the viewport */
++  table {
++    display: block;
++    width: 100%;
++    overflow-x: auto;
++    -webkit-overflow-scrolling: touch;
++  }
++
++  /* Prevent code/log blocks from blowing out card width */
++  pre {
++    max-width: 100%;
++    overflow-x: auto;
++    -webkit-overflow-scrolling: touch;
++  }
++
++  /* Keep modals/dialogs inside phone viewport with breathing room */
++  [role="dialog"] {
++    max-width: calc(100vw - 1.25rem) !important;
++    max-height: calc(100dvh - 1.5rem) !important;
++    overflow-y: auto;
++  }
++
++  /* Prevent inputs <16px from triggering awkward WebView auto-zoom */
++  input:not([type="checkbox"]):not([type="radio"]),
++  select,
++  textarea {
++    font-size: max(16px, 1em);
++  }
++
++  /* Compact horizontal padding on narrow screens */
++  header {
++    gap: 0.375rem;
++    padding-inline: 0.5rem;
++    overflow-x: auto;
++    scrollbar-width: none;
++  }
++  header::-webkit-scrollbar {
++    display: none;
++  }
++}
++
+diff --git a/web/src/app/layout.tsx b/web/src/app/layout.tsx
+index e75798e..cff7891 100644
+--- a/web/src/app/layout.tsx
++++ b/web/src/app/layout.tsx
+@@ -1,6 +1,6 @@
+ import type { ReactNode } from "react";
+ 
+-import type { Metadata } from "next";
++import type { Metadata, Viewport } from "next";
+ 
+ import { AppDirectionProvider } from "@/components/app-direction-provider";
+ import { QueryProvider } from "@/components/query-provider";
+@@ -19,6 +19,17 @@ export const metadata: Metadata = {
+   description: APP_CONFIG.meta.description,
+ };
+ 
++export const viewport: Viewport = {
++  width: "device-width",
++  initialScale: 1,
++  maximumScale: 5,
++  viewportFit: "cover",
++  themeColor: [
++    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
++    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
++  ],
++};
++
+ export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+   const { theme_mode, theme_preset, content_layout, navbar_style, sidebar_variant, sidebar_collapsible, font } =
+     PREFERENCE_DEFAULTS;
