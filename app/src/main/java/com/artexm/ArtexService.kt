@@ -183,7 +183,7 @@ class ArtexService : Service() {
         val pb = ProcessBuilder(
             pgBin,
             "-D", p.pgData.absolutePath,
-            "-k", p.tmp.absolutePath,
+            "-k", p.usrTmp.absolutePath,
             "-h", "127.0.0.1",
             "-p", pgPort.toString(),
         )

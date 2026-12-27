@@ -12,13 +12,16 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 object RuntimeInstaller {
-    private const val RUNTIME_STAMP = "runtime-pg18-v1"
+    private const val RUNTIME_STAMP = "runtime-pg18-v2"
     private const val ARTEX_STAMP = "artex-2.2.0-mobile-v1"
 
     data class Paths(val root: File) {
         val usr = File(root, "usr")
         val usrBin = File(usr, "bin")
         val usrLib = File(usr, "lib")
+        val usrTmp = File(usr, "tmp")
+        val usrVarTmp = File(usr, "var/tmp")
+        val usrEtc = File(usr, "etc")
         val pgLib = File(usrLib, "postgresql")
         val pgShare = File(usr, "share/postgresql")
         val certFile = File(usr, "etc/tls/cert.pem")
@@ -36,10 +39,12 @@ object RuntimeInstaller {
         val artexMarker = File(root, ".$ARTEX_STAMP.ready")
 
         fun ensureDirs() {
-            listOf(usr, bin, home, tmp, data, keys, skills, wordlists).forEach {
+            listOf(usr, usrTmp, usrVarTmp, usrEtc, bin, home, tmp, data, keys, skills, wordlists).forEach {
                 if (!it.exists()) it.mkdirs()
             }
             try { Os.chmod(tmp.absolutePath, 0x1ff) } catch (_: Throwable) {}
+            try { Os.chmod(usrTmp.absolutePath, 0x1ff) } catch (_: Throwable) {}
+            try { Os.chmod(usrVarTmp.absolutePath, 0x1ff) } catch (_: Throwable) {}
             try { Os.chmod(keys.absolutePath, 0x1c0) } catch (_: Throwable) {}
         }
     }
@@ -50,7 +55,8 @@ object RuntimeInstaller {
         val p = paths(ctx)
         val env = LinkedHashMap<String, String>()
         env["HOME"] = p.home.absolutePath
-        env["TMPDIR"] = p.tmp.absolutePath
+        // Use usr/tmp to match libandroid-shmem & libandroid-posix-semaphore hardcoded paths
+        env["TMPDIR"] = p.usrTmp.absolutePath
         env["PREFIX"] = p.usr.absolutePath
         env["PATH"] = "${p.bin.absolutePath}:${p.usrBin.absolutePath}:/system/bin:/system/xbin"
         env["LD_LIBRARY_PATH"] = p.usrLib.absolutePath
@@ -109,6 +115,14 @@ object RuntimeInstaller {
         }
 
         writeConfigJson(ctx, p)
+        val hosts = File(p.usrEtc, "hosts")
+        if (!hosts.exists()) {
+            hosts.writeText("127.0.0.1 localhost\n::1 localhost\n")
+        }
+        val resolv = File(p.usrEtc, "resolv.conf")
+        if (!resolv.exists()) {
+            resolv.writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
+        }
         AppState.updatePhase(EnginePhase.INSTALLING, "Runtime ready", 95)
     }
 
@@ -186,7 +200,7 @@ object RuntimeInstaller {
             work_mem = 4MB
             maintenance_work_mem = 16MB
             dynamic_library_path = '${p.pgLib.absolutePath}'
-            unix_socket_directories = '${p.tmp.absolutePath}'
+            unix_socket_directories = '${p.usrTmp.absolutePath}'
             ssl = off
             fsync = on
             synchronous_commit = off

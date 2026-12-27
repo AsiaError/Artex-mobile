@@ -17,7 +17,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 
 ## Install on Phone (No Termux Needed)
 
-1. **Direct download:** [**`artex-mobile-v2.2.0-arm64.apk`**](https://github.com/AsiaError/Artex-mobile/raw/release-apk/artex-mobile-v2.2.0-arm64.apk) (60.73 MB, `arm64-v8a`, Android 8.0+) — SHA-256: `d3f2cd4eef1fc65a666f08e7e15598bf328ff06ffdb454cf475dca18bb3b9714`.
+1. **Direct download:** [**`artex-mobile-v2.2.0-arm64.apk`**](https://github.com/AsiaError/Artex-mobile/raw/release-apk/artex-mobile-v2.2.0-arm64.apk) (60.73 MB, `arm64-v8a`, Android 8.0+) — SHA-256: `c2d92db5e8436b025cd13948974b4cb0a257a6329ee5bfb9ff735d685a2c0d84`.
 2. Open the APK on your Android phone (`arm64-v8a`, Android 8.0+). Allow *"Install unknown apps"* if prompted.
 3. Launch **ARTEX Mobile**:
    - On first launch, it automatically unpacks PostgreSQL 18.7, the ARTEX `arm64` engine, skills, and wordlists into app-private storage (~10–20 seconds).
