@@ -17,7 +17,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 
 ## Install on Phone (No Termux Needed)
 
-1. Download **`artex-mobile-v2.2.0-arm64.apk`** from the **Releases** tab of this repository.
+1. **Direct download:** [**`artex-mobile-v2.2.0-arm64.apk`**](https://github.com/AsiaError/Artex-mobile/raw/release-apk/artex-mobile-v2.2.0-arm64.apk) (60.73 MB, `arm64-v8a`, Android 8.0+) — SHA-256: `d3f2cd4eef1fc65a666f08e7e15598bf328ff06ffdb454cf475dca18bb3b9714`.
 2. Open the APK on your Android phone (`arm64-v8a`, Android 8.0+). Allow *"Install unknown apps"* if prompted.
 3. Launch **ARTEX Mobile**:
    - On first launch, it automatically unpacks PostgreSQL 18.7, the ARTEX `arm64` engine, skills, and wordlists into app-private storage (~10–20 seconds).
@@ -38,7 +38,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 
 ## বাংলা নির্দেশিকা (সংক্ষেপে)
 
-1. এই রিপোজিটরির **Releases** থেকে `artex-mobile-v2.2.0-arm64.apk` ফোনে ডাউনলোড করে ইনস্টল করো (Termux লাগবে না)।
+1. সরাসরি ডাউনলোড করো: [**`artex-mobile-v2.2.0-arm64.apk`**](https://github.com/AsiaError/Artex-mobile/raw/release-apk/artex-mobile-v2.2.0-arm64.apk) (60.73 MB) — ফোনে ইনস্টল করো (Termux লাগবে না)।
 2. অ্যাপ ওপেন করলে প্রথমবার ব্যাকগ্রাউন্ডে **PostgreSQL 18.7**, **bash/curl/psql**, আর সম্পূর্ণ **ARTEX** ইঞ্জিন নিজেই সেটআপ ও চালু হয়ে যাবে।
 3. **Control** ট্যাব থেকে এক ট্যাপে **Setup Token** কপি করে **Console** ট্যাবের `/setup` পেজে বসিয়ে পাসওয়ার্ড সেট করো।
 4. **Terminal** ট্যাব থেকে সরাসরি ব্যাকগ্রাউন্ড লগ দেখতে ও `psql` / `curl` / `bash` কমান্ড চালাতে পারবে।
