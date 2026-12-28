@@ -407,6 +407,8 @@ class MainActivity : AppCompatActivity() {
                     val req = DownloadManager.Request(Uri.parse(url)).apply {
                         setMimeType(mimetype)
                         addRequestHeader("User-Agent", userAgent)
+                        addRequestHeader("Authorization", "Bearer artex-mobile-local")
+                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
                         setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "artex-export")
                     }
