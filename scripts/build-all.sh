@@ -39,7 +39,13 @@ echo "[3/5] Building static Next.js web UI..."
 mkdir -p "$WORK_DIR/artex-src/server/webui/dist"
 rsync -a --delete "$WORK_DIR/artex-src/web/out/" "$WORK_DIR/artex-src/server/webui/dist/"
 
-echo "[4/5] Cross-compiling ARTEX linux/arm64 binary..."
+echo "[4/5] Testing ARTEX server middleware and routes..."
+(
+  cd "$WORK_DIR/artex-src"
+  CGO_ENABLED=0 go test ./server
+)
+
+echo "[5/6] Cross-compiling ARTEX linux/arm64 binary..."
 (
   cd "$WORK_DIR/artex-src"
   CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build \
@@ -51,7 +57,7 @@ echo "[4/5] Cross-compiling ARTEX linux/arm64 binary..."
   gzip -9 -c "$WORK_DIR/artex" > "$ROOT_DIR/app/src/main/assets/artex.bin"
 )
 
-echo "[5/5] Packaging runtime, skills, wordlists & building APK..."
+echo "[6/6] Packaging runtime, skills, wordlists & building APK..."
 if [ ! -f "$ROOT_DIR/app/src/main/assets/runtime.bin" ]; then
   python3 "$ROOT_DIR/scripts/build-runtime.py" "$ROOT_DIR/app/src/main/assets/runtime.bin"
 fi
