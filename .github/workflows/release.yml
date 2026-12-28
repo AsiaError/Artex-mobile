@@ -99,7 +99,11 @@ jobs:
           echo "$BADGING" | grep -F "name='com.artexm'"
           VERSION_NAME=$(awk -F '"' '/versionName/ {print $2; exit}' app/build.gradle.kts)
           echo "$BADGING" | grep -F "versionName='$VERSION_NAME'"
-          echo "$BADGING" | grep -F "native-code: 'arm64-v8a'"
+          unzip -l "$APK" | grep -E "assets/(artex.bin|runtime.bin|artex_assets.bin)"
+          gzip -dc app/src/main/assets/artex.bin > "$RUNNER_TEMP/artex-mobile-backend"
+          readelf -h "$RUNNER_TEMP/artex-mobile-backend" | grep -F "AArch64"
+          tar -tzf app/src/main/assets/runtime.bin | grep -Fx "usr/bin/psql"
+          tar -tzf app/src/main/assets/runtime.bin | grep -Fx "usr/bin/postgres"
 
       - name: Prepare release artifacts
         id: prep
