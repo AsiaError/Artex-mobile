@@ -21,7 +21,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 2. Open the APK on your Android phone (`arm64-v8a`, Android 8.0+). Allow *"Install unknown apps"* if prompted.
 3. Launch **ARTEX Mobile**:
    - On first launch, it automatically unpacks PostgreSQL 18.7, the ARTEX `arm64` engine, skills, and wordlists into app-private storage (~10–20 seconds).
-   - It initializes the local PostgreSQL database, starts PostgreSQL on `127.0.0.1:15432`, and starts ARTEX on `127.0.0.1:8787` (MITM proxy on `127.0.0.1:8788`).
+   - It initializes the local PostgreSQL database, starts PostgreSQL on `127.0.0.1:15432`, and starts ARTEX on `127.0.0.1:18787` (MITM proxy on `127.0.0.1:18788`).
 4. Open ARTEX Mobile. The app starts directly in the ARTEX main interface; no username, password, or setup token is required for the on-device WebView. The complete ARTEX navigation is available from the mobile menu.
 
 ## Mobile application behavior
