@@ -212,9 +212,26 @@ class ArtexService : Service() {
         pipeStream(proc.inputStream, LogSource.PG, false)
         pipeStream(proc.errorStream, LogSource.PG, false)
 
-        val ready = waitForTcp("127.0.0.1", pgPort, 30_000L)
+        val ready = waitForPostgres(p, pgPort, 30_000L)
         if (!ready) {
-            throw RuntimeException("PostgreSQL did not open port $pgPort in time. Check Terminal tab.")
+            // A listener may have appeared after the initial bind check. Never
+            // treat that listener as our database; retry on a newly allocated port.
+            if (proc.isAlive) {
+                proc.destroy()
+                try { proc.waitFor(2, TimeUnit.SECONDS) } catch (_: Throwable) {}
+                if (proc.isAlive) proc.destroyForcibly()
+            }
+            if (!isPortBindable("127.0.0.1", pgPort)) {
+                val replacement = findFreePort()
+                AppPrefs.setPgPort(this, replacement)
+                AppState.appendLog(
+                    LogSource.PG,
+                    "Port $pgPort was claimed during startup; retrying ARTEX PostgreSQL on $replacement.",
+                )
+                startLocalPostgres()
+                return
+            }
+            throw RuntimeException("ARTEX PostgreSQL did not become ready on port $pgPort. Check Terminal tab.")
         }
         AppState.pgHealthy = true
         AppState.appendLog(LogSource.PG, "PostgreSQL listening on 127.0.0.1:$pgPort")
@@ -412,6 +429,16 @@ class ArtexService : Service() {
         } catch (_: Throwable) {
             false
         }
+
+    private fun waitForPostgres(p: RuntimeInstaller.Paths, port: Int, timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline && !stopping.get()) {
+            if (isTcpOpen("127.0.0.1", port) && isOurPostgres(p, port)) return true
+            if (pgProcess?.isAlive == false) return false
+            try { Thread.sleep(500) } catch (_: InterruptedException) { return false }
+        }
+        return false
+    }
 
     private fun isOurPostgres(p: RuntimeInstaller.Paths, port: Int): Boolean {
         return try {
