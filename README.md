@@ -22,7 +22,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 3. Launch **ARTEX Mobile**:
    - On first launch, it automatically unpacks PostgreSQL 18.7, the ARTEX `arm64` engine, skills, and wordlists into app-private storage (~10–20 seconds).
    - It initializes the local PostgreSQL database, starts PostgreSQL on `127.0.0.1:5432`, and starts ARTEX on `127.0.0.1:8787` (MITM proxy on `127.0.0.1:8788`).
-4. Open the **Control** tab to **Copy the one-time Setup Token**, paste it into `/setup`, and set your password.
+4. Open ARTEX Mobile. The app starts directly in the ARTEX main interface; no username, password, or setup token is required for the on-device WebView. The complete ARTEX navigation is available from the mobile menu.
 
 ## Features in Native Shell
 
@@ -40,8 +40,8 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 
 1. সরাসরি ডাউনলোড করো: [**`artex-mobile-v2.2.0-arm64.apk`**](https://github.com/AsiaError/Artex-mobile/raw/release-apk/artex-mobile-v2.2.0-arm64.apk) (60.73 MB) — ফোনে ইনস্টল করো (Termux লাগবে না)।
 2. অ্যাপ ওপেন করলে প্রথমবার ব্যাকগ্রাউন্ডে **PostgreSQL 18.7**, **bash/curl/psql**, আর সম্পূর্ণ **ARTEX** ইঞ্জিন নিজেই সেটআপ ও চালু হয়ে যাবে।
-3. **Control** ট্যাব থেকে এক ট্যাপে **Setup Token** কপি করে **Console** ট্যাবের `/setup` পেজে বসিয়ে পাসওয়ার্ড সেট করো।
-4. **Terminal** ট্যাব থেকে সরাসরি ব্যাকগ্রাউন্ড লগ দেখতে ও `psql` / `curl` / `bash` কমান্ড চালাতে পারবে।
+3. অ্যাপ চালু হলে সরাসরি ARTEX-এর মূল Mobile UI খুলবে; ফোনের লোকাল WebView-তে Username, Password বা Setup Token লাগবে না।
+4. উপরের বাঁ পাশের মেনু থেকে ARTEX-এর Dashboard, Chat, Tasks, Agents, Terminal, Logs, Settings-সহ সব বিভাগ ব্যবহার করা যাবে। ব্যাকগ্রাউন্ড Engine চালু থাকবে।
 
 ## License
 
