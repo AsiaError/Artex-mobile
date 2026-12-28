@@ -61,21 +61,14 @@ def main() -> None:
     # 2. Patch authStatus to report initialized: true when ARTEX_MOBILE_NO_AUTH=1
     old_auth_status = """func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {"""
     new_auth_status = """func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
-\tif os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" {
+\tif os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" && isMobileLoopbackRequest(r) {
 \t\twriteJSON(w, 200, map[string]any{"initialized": true})
 \t\treturn
 \t}"""
     assert old_auth_status in src, "Could not find authStatus in server/auth.go"
     src = src.replace(old_auth_status, new_auth_status, 1)
 
-    # 3. Patch initSetupToken to skip generating setup token when ARTEX_MOBILE_NO_AUTH=1
-    old_setup_token = """func (s *Server) initSetupToken() {"""
-    new_setup_token = """func (s *Server) initSetupToken() {
-\tif os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" {
-\t\treturn
-\t}"""
-    assert old_setup_token in src, "Could not find initSetupToken in server/auth.go"
-    src = src.replace(old_setup_token, new_setup_token, 1)
+    # Preserve setup-token generation for LAN clients that still need normal authentication.
 
     with open(path, "w", encoding="utf-8") as f:
         f.write(src)
