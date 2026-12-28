@@ -185,9 +185,12 @@ object AppPrefs {
     fun keepAwake(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEP_AWAKE, true)
     fun setKeepAwake(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean(KEY_KEEP_AWAKE, v).apply()
 
-    fun consolePort(ctx: Context): Int = prefs(ctx).getInt(KEY_PORT, 8787)
-    fun proxyPort(ctx: Context): Int = prefs(ctx).getInt(KEY_PROXY_PORT, 8788)
-    fun pgPort(ctx: Context): Int = prefs(ctx).getInt(KEY_PG_PORT, 5432)
+    fun consolePort(ctx: Context): Int = prefs(ctx).getInt(KEY_PORT, 18787)
+    fun setConsolePort(ctx: Context, v: Int) = prefs(ctx).edit().putInt(KEY_PORT, v).apply()
+    fun proxyPort(ctx: Context): Int = prefs(ctx).getInt(KEY_PROXY_PORT, 18788)
+    fun setProxyPort(ctx: Context, v: Int) = prefs(ctx).edit().putInt(KEY_PROXY_PORT, v).apply()
+    fun pgPort(ctx: Context): Int = prefs(ctx).getInt(KEY_PG_PORT, 15432)
+    fun setPgPort(ctx: Context, v: Int) = prefs(ctx).edit().putInt(KEY_PG_PORT, v).apply()
 
     fun consoleUrl(ctx: Context): String = "http://127.0.0.1:${consolePort(ctx)}"
     fun healthUrl(ctx: Context): String = "${consoleUrl(ctx)}/api/health"

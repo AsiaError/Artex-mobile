@@ -110,12 +110,13 @@ class ArtexService : Service() {
     }
 
     private fun bootSequence() {
-        if (artexProcess?.isAlive == true) {
+        if (artexProcess?.isAlive == true || pgProcess?.isAlive == true) {
             stopAllProcesses()
         }
         stopping.set(false)
         try {
             acquireWakeLockIfEnabled()
+            ensureFreePorts()
 
             // 1. Ensure bundled runtime + ARTEX arm64 binary + skills are unpacked
             updateNotification("Preparing runtime…")
@@ -333,6 +334,33 @@ class ArtexService : Service() {
         }
         return false
     }
+
+    private fun ensureFreePorts() {
+        val cPort = AppPrefs.consolePort(this)
+        if (isTcpOpen("127.0.0.1", cPort)) {
+            val free = findFreePort()
+            AppPrefs.setConsolePort(this, free)
+            AppState.appendLog(LogSource.SYS, "Port $cPort busy; switched console port to $free")
+        }
+        val pPort = AppPrefs.proxyPort(this)
+        if (isTcpOpen("127.0.0.1", pPort) || pPort == AppPrefs.consolePort(this)) {
+            val free = findFreePort()
+            AppPrefs.setProxyPort(this, free)
+            AppState.appendLog(LogSource.SYS, "Port $pPort busy; switched proxy port to $free")
+        }
+        val useExternal = AppPrefs.useExternalDb(this) && AppPrefs.externalDsn(this).isNotBlank()
+        if (!useExternal) {
+            val dbPort = AppPrefs.pgPort(this)
+            if (isTcpOpen("127.0.0.1", dbPort)) {
+                val free = findFreePort()
+                AppPrefs.setPgPort(this, free)
+                AppState.appendLog(LogSource.PG, "Port $dbPort busy; switched PostgreSQL port to $free")
+            }
+        }
+    }
+
+    private fun findFreePort(): Int =
+        java.net.ServerSocket(0).use { it.localPort }
 
     private fun isTcpOpen(host: String, port: Int): Boolean =
         try {
