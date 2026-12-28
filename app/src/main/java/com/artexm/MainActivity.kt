@@ -1,5 +1,6 @@
 package com.artexm
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.DownloadManager
@@ -7,6 +8,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -17,6 +19,10 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -163,6 +169,7 @@ class MainActivity : AppCompatActivity() {
         if (AppPrefs.autoStart(this)) {
             ArtexService.startEngine(this)
         }
+        requestInitialPermissionsIfNeeded()
         handler.post(uptimeTicker)
     }
 
@@ -830,6 +837,13 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(38)
             ).apply { bottomMargin = dp(8) }
         })
+        maintCard.addView(styledButton("Grant Storage & Battery Permissions", cSurfaceAlt, cAccent) {
+            openSystemStorageAndBatteryPermissions()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(38)
+            ).apply { bottomMargin = dp(8) }
+        })
         maintCard.addView(styledButton("Clear Web Cache", cSurfaceAlt, cText) {
             webView.clearCache(true)
             toast("WebView cache cleared")
@@ -1219,6 +1233,73 @@ class MainActivity : AppCompatActivity() {
             shape = GradientDrawable.OVAL
             setColor(color)
         }
+
+    private fun requestInitialPermissionsIfNeeded() {
+        val perms = ArrayList<String>()
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.READ_MEDIA_IMAGES)
+            }
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                perms.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        if (perms.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, perms.toTypedArray(), 1001)
+        }
+
+        val prefs = getSharedPreferences("artex_mobile_prefs", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("prompted_sys_perms", false)) {
+            prefs.edit().putBoolean("prompted_sys_perms", true).apply()
+            val needsStorage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val needsBattery = !pm.isIgnoringBatteryOptimizations(packageName)
+            if (needsStorage || needsBattery) {
+                AlertDialog.Builder(this)
+                    .setTitle("Background & Storage Permissions")
+                    .setMessage("To keep ARTEX running smoothly in the background on Android 16 and access your Download folder like Termux, please allow All Files Access and Unrestricted Battery.")
+                    .setPositiveButton("Allow") { _, _ ->
+                        openSystemStorageAndBatteryPermissions()
+                    }
+                    .setNegativeButton("Later", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun openSystemStorageAndBatteryPermissions() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                startActivity(
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                )
+            }
+        } catch (_: Throwable) {}
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                )
+            } catch (_: Throwable) {
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                } catch (_: Throwable) {}
+            }
+        }
+    }
 
     private val cBg = Color.parseColor("#FFFFFF")
     private val cSurface = Color.parseColor("#F8FAFC")
