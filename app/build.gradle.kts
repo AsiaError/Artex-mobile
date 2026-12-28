@@ -47,7 +47,18 @@ android {
                 "proguard-rules.pro"
             )
             // Sign release APKs with the persistent keystore supplied by CI secrets.
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (
+    !releaseStorePath.isNullOrBlank() &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+) {
+    signingConfigs.getByName("release")
+} else {
+    // CI may build a non-publishable preview APK while the owner configures
+    // the stable release key. Never publish this debug-signed artifact.
+    signingConfigs.getByName("debug")
+}
         }
         debug {
             isMinifyEnabled = false
