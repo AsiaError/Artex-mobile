@@ -10,6 +10,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 WORK_DIR="${WORK_DIR:-$ROOT_DIR/.build-work}"
 ARTEX_REPO="${ARTEX_REPO:-https://github.com/BaaRai/ARTEX.git}"
+ARTEX_REF="${ARTEX_REF:-10acfe87c7cddaf46d98373726c32744036bea51}"
 TERMUX_MIRROR="https://packages.termux.dev/apt/termux-main"
 OLD_PREFIX="/data/data/com.termux/"
 NEW_PREFIX="/data/data/com.artexm/"
@@ -17,18 +18,21 @@ NEW_PREFIX="/data/data/com.artexm/"
 mkdir -p "$WORK_DIR" "$ROOT_DIR/app/src/main/assets"
 
 echo "[1/5] Fetching / verifying ARTEX source..."
-if [ ! -d "$WORK_DIR/artex-src" ]; then
-  git clone --depth=1 "$ARTEX_REPO" "$WORK_DIR/artex-src"
+if [ ! -d "$WORK_DIR/artex-src/.git" ]; then
+  rm -rf "$WORK_DIR/artex-src"
+  git clone --no-checkout "$ARTEX_REPO" "$WORK_DIR/artex-src"
 fi
+git -C "$WORK_DIR/artex-src" fetch --depth=1 origin "$ARTEX_REF"
+git -C "$WORK_DIR/artex-src" checkout --detach FETCH_HEAD
+git -C "$WORK_DIR/artex-src" reset --hard "$ARTEX_REF"
+git -C "$WORK_DIR/artex-src" clean -fdx
+echo "Pinned ARTEX upstream commit: $(git -C "$WORK_DIR/artex-src" rev-parse HEAD)"
 
 echo "[2/5] Applying Android mobile patches..."
 cp "$ROOT_DIR/patches/android_mobile.go" "$WORK_DIR/artex-src/cmd/artex/android_mobile.go"
 python3 "$ROOT_DIR/scripts/patch-artex-auth.py" "$WORK_DIR/artex-src/server/auth.go"
-if git -C "$WORK_DIR/artex-src" apply --check "$ROOT_DIR/patches/artex-mobile.patch" >/dev/null 2>&1; then
-  git -C "$WORK_DIR/artex-src" apply "$ROOT_DIR/patches/artex-mobile.patch"
-else
-  echo "artex-mobile.patch already applied or skipped."
-fi
+git -C "$WORK_DIR/artex-src" apply --check "$ROOT_DIR/patches/artex-mobile.patch"
+git -C "$WORK_DIR/artex-src" apply "$ROOT_DIR/patches/artex-mobile.patch"
 
 echo "[3/5] Building static Next.js web UI..."
 (cd "$WORK_DIR/artex-src/web" && npm ci --ignore-scripts && NEXT_PUBLIC_ARTEX_MOBILE=1 npm run build:static)
