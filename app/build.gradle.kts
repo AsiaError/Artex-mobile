@@ -46,7 +46,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Sign with debug key when no release keystore is configured so APK is directly installable.
+            // Sign release APKs with the persistent keystore supplied by CI secrets.
             signingConfig = signingConfigs.getByName("release")
         }
         debug {
