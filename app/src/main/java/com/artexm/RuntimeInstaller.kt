@@ -77,7 +77,6 @@ object RuntimeInstaller {
         env["SHELL"] = File(p.usrBin, "bash").absolutePath
         env["ARTEX_ALLOW_UNISOLATED"] = "1"
         env["ARTEX_MOBILE_NO_AUTH"] = "1"
-        env["ARTEX_MOBILE_SESSION_TOKEN"] = AppPrefs.mobileSessionToken(ctx)
         env["ARTEX_CONFIG"] = p.configJson.absolutePath
         env["ARTEX_JWT_KEY_DIR"] = p.keys.absolutePath
         env["ARTEX_SKILL_DIR"] = p.skills.absolutePath
