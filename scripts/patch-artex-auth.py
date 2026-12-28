@@ -46,37 +46,30 @@ def main() -> None:
         src = src.replace("import (", 'import (\n\t"crypto/subtle"', 1)
     # Restrict passwordless mobile access to loopback clients only. LAN clients
     # must still authenticate even when the phone's console is shared over Wi-Fi.
-    helper = """func isMobileLoopbackRequest(r *http.Request) bool {
-\thost, _, err := net.SplitHostPort(r.RemoteAddr)
-\tif err != nil {
-\t\thost = r.RemoteAddr
-\t}
-\tip := net.ParseIP(strings.Trim(host, "[]"))
-\tif ip == nil || !ip.IsLoopback() {
-\t\treturn false
-\t}
-\texpected := artexMobileSessionToken
-\tif expected == "" {
-\t\treturn false
-\t}
-\tcookie, err := r.Cookie("artex_mobile_session")
-\treturn err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(expected)) == 1
-}
-
-"""
-    # Capture the token in memory, then remove it from the process environment so
-    # agent shell children do not inherit the local WebView credential.
-    token_init = """var artexMobileSessionToken = os.Getenv("ARTEX_MOBILE_SESSION_TOKEN")
+    helper = """var artexMobileSessionToken = os.Getenv("ARTEX_MOBILE_SESSION_TOKEN")
 
 func init() {
-\t_ = os.Unsetenv("ARTEX_MOBILE_SESSION_TOKEN")
+	_ = os.Unsetenv("ARTEX_MOBILE_SESSION_TOKEN")
+}
+
+func isMobileLoopbackRequest(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if ip == nil || !ip.IsLoopback() {
+		return false
+	}
+	expected := artexMobileSessionToken
+	if expected == "" {
+		return false
+	}
+	cookie, err := r.Cookie("artex_mobile_session")
+	return err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(expected)) == 1
 }
 
 """
-    if "var artexMobileSessionToken =" not in src:
-        token_insert = "func isMobileLoopbackRequest("
-        assert token_insert in src, "Could not find mobile session helper"
-        src = src.replace(token_insert, token_init + token_insert, 1)
     insert_before = "func (s *Server) requireAuth("
     assert insert_before in src, "Could not find requireAuth declaration"
     if "func isMobileLoopbackRequest(" not in src:
