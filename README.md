@@ -38,6 +38,10 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 3. অ্যাপ চালু হলে সরাসরি ARTEX-এর মূল Mobile UI খুলবে; ফোনের লোকাল WebView-তে Username, Password বা Setup Token লাগবে না।
 4. উপরের বাঁ পাশের মেনু থেকে ARTEX-এর Dashboard, Chat, Tasks, Agents, Terminal, Logs, Settings-সহ সব বিভাগ ব্যবহার করা যাবে। ব্যাকগ্রাউন্ড Engine চালু থাকবে।
 
+## Android isolation limitation
+
+The unrooted Android runtime currently runs ARTEX in **degraded agent-isolation mode** (`-exec-uid -1`). Agent shells, custom tools, MCP stdio servers, and file tools may run with the app server's identity and may access app-private keys, configuration, and database credentials. ARTEX displays its isolation warning in the UI. Do not use this mode with sensitive credentials or real targets until OS-level agent isolation is implemented and verified.
+
 ## Release signing requirement
 
 To publish update-safe APKs, configure these GitHub Actions repository secrets: `ARTEX_KEYSTORE_BASE64`, `ARTEX_KEYSTORE_PASSWORD`, `ARTEX_KEY_ALIAS`, and `ARTEX_KEY_PASSWORD`. Keep a secure offline backup of the keystore. The previous releases used runner-generated debug signing keys; those private keys are not stored in this repository, so those builds cannot be guaranteed to accept in-place updates from later signing keys.
