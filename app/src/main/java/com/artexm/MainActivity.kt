@@ -278,7 +278,7 @@ class MainActivity : AppCompatActivity() {
 
             addView(headerActionChip("↻") {
                 if (activeTab == Tab.CONSOLE && AppState.phase == EnginePhase.RUNNING) {
-                    webView.loadUrl(AppPrefs.consoleUrl(context))
+                    loadMobileHome()
                 } else {
                     ArtexService.restartEngine(context)
                     toast("Restarting engine…")
@@ -368,7 +368,7 @@ class MainActivity : AppCompatActivity() {
                     if (request?.isForMainFrame == true && AppState.phase == EnginePhase.RUNNING) {
                         handler.postDelayed({
                             if (AppState.phase == EnginePhase.RUNNING) {
-                                view?.loadUrl(AppPrefs.consoleUrl(this@MainActivity) + "/chat/")
+                                loadMobileHome()
                             }
                         }, 1500L)
                     }
@@ -954,6 +954,23 @@ class MainActivity : AppCompatActivity() {
         exitFullscreenBtn.visibility = if (enabled) View.VISIBLE else View.GONE
     }
 
+    private fun loadMobileHome() {
+        val baseUrl = AppPrefs.consoleUrl(this)
+        val token = AppPrefs.mobileSessionToken(this)
+        val cookie = "artex_mobile_session=$token; Path=/; SameSite=Strict; HttpOnly"
+        CookieManager.getInstance().setCookie(baseUrl, cookie) { accepted ->
+            CookieManager.getInstance().flush()
+            if (accepted) {
+                webView.loadUrl("$baseUrl/chat/")
+            } else {
+                AppState.appendLog(LogSource.SYS, "Unable to establish the private local WebView session.", isError = true)
+                bootTitle.text = "Unable to open secure local session"
+                bootMessage.text = "Restart ARTEX Mobile and try again."
+                bootOverlay.visibility = View.VISIBLE
+            }
+        }
+    }
+
     private fun refreshUiState() {
         val phase = AppState.phase
         headerSubtitle.text = AppState.statusMessage
@@ -971,7 +988,7 @@ class MainActivity : AppCompatActivity() {
             bootOverlay.visibility = View.GONE
             if (!webLoadedOnce) {
                 webLoadedOnce = true
-                webView.loadUrl(AppPrefs.consoleUrl(this) + "/chat/")
+                loadMobileHome()
             }
         } else {
             bootOverlay.visibility = View.VISIBLE
