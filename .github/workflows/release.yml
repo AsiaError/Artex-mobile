@@ -69,14 +69,14 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
           echo "$BADGING" | grep -F "name='com.artexm'"
-          VERSION_NAME=$(grep -E 'versionName[[:space:]]*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\\1/')
+          VERSION_NAME=$(awk -F '"' '/versionName/ {print $2; exit}' app/build.gradle.kts)
           echo "$BADGING" | grep -F "versionName='$VERSION_NAME'"
           echo "$BADGING" | grep -F "native-code: 'arm64-v8a'"
 
       - name: Prepare release artifacts
         id: prep
         run: |
-          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_NAME=$(awk -F '"' '/versionName/ {print $2; exit}' app/build.gradle.kts)
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           mkdir -p dist
           APK_NAME="artex-mobile-${VERSION_NAME}-arm64.apk"
