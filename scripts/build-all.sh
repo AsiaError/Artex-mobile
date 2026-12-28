@@ -16,17 +16,25 @@ NEW_PREFIX="/data/data/com.artexm/"
 
 mkdir -p "$WORK_DIR" "$ROOT_DIR/app/src/main/assets"
 
-echo "[1/4] Fetching / verifying ARTEX source..."
+echo "[1/5] Fetching / verifying ARTEX source..."
 if [ ! -d "$WORK_DIR/artex-src" ]; then
   git clone --depth=1 "$ARTEX_REPO" "$WORK_DIR/artex-src"
 fi
 
-echo "[2/4] Building static Next.js web UI..."
+echo "[2/5] Applying Android mobile patches..."
+cp "$ROOT_DIR/patches/android_mobile.go" "$WORK_DIR/artex-src/cmd/artex/android_mobile.go"
+if git -C "$WORK_DIR/artex-src" apply --check "$ROOT_DIR/patches/artex-mobile.patch" >/dev/null 2>&1; then
+  git -C "$WORK_DIR/artex-src" apply "$ROOT_DIR/patches/artex-mobile.patch"
+else
+  echo "artex-mobile.patch already applied or skipped."
+fi
+
+echo "[3/5] Building static Next.js web UI..."
 (cd "$WORK_DIR/artex-src/web" && npm ci --ignore-scripts && npm run build:static)
 mkdir -p "$WORK_DIR/artex-src/server/webui/dist"
 rsync -a --delete "$WORK_DIR/artex-src/web/out/" "$WORK_DIR/artex-src/server/webui/dist/"
 
-echo "[3/4] Cross-compiling ARTEX linux/arm64 binary..."
+echo "[4/5] Cross-compiling ARTEX linux/arm64 binary..."
 (
   cd "$WORK_DIR/artex-src"
   CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build \
@@ -38,7 +46,11 @@ echo "[3/4] Cross-compiling ARTEX linux/arm64 binary..."
   gzip -9 -c "$WORK_DIR/artex" > "$ROOT_DIR/app/src/main/assets/artex.bin"
 )
 
-echo "[4/4] Packaging skills, wordlists & building APK..."
+echo "[5/5] Packaging runtime, skills, wordlists & building APK..."
+if [ ! -f "$ROOT_DIR/app/src/main/assets/runtime.bin" ]; then
+  python3 "$ROOT_DIR/scripts/build-runtime.py" "$ROOT_DIR/app/src/main/assets/runtime.bin"
+fi
+
 python3 - <<EOF
 import os, tarfile
 src = "$WORK_DIR/artex-src"
@@ -55,7 +67,6 @@ with tarfile.open(out, "w:gz", compresslevel=6) as tf:
     if os.path.isfile(cfg): tf.add(cfg, arcname="config.example.json")
 EOF
 
-echo "NOTE: runtime.bin (gzipped tar) must be generated with Termux aarch64 debs patched from $OLD_PREFIX to $NEW_PREFIX"
 echo "Running Gradle assembleRelease..."
 cd "$ROOT_DIR"
 gradle assembleRelease --no-daemon

@@ -12,7 +12,7 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 object RuntimeInstaller {
-    private const val RUNTIME_STAMP = "runtime-pg18-v2"
+    private const val RUNTIME_STAMP = "runtime-pg18-v3"
     private const val ARTEX_STAMP = "artex-2.2.0-mobile-v1"
 
     data class Paths(val root: File) {
@@ -91,8 +91,7 @@ object RuntimeInstaller {
             AppState.updatePhase(EnginePhase.INSTALLING, "Unpacking PostgreSQL & shell runtime…", 10)
             AppState.appendLog(LogSource.SYS, "Extracting bundled PostgreSQL 18.7 + bash runtime…")
             extractTarGzAsset(ctx, "runtime.bin", p.root, 10, 62)
-            ensureExecutable(p.usrBin)
-            ensureExecutable(File(p.usr, "libexec"))
+            normalizeRuntimePermissions(p.usr, p)
             val shFile = File(p.usrBin, "sh")
             if (!shFile.exists()) {
                 try { Os.symlink("bash", shFile.absolutePath) } catch (_: Throwable) {}
@@ -119,10 +118,12 @@ object RuntimeInstaller {
         if (!hosts.exists()) {
             hosts.writeText("127.0.0.1 localhost\n::1 localhost\n")
         }
+        try { Os.chmod(hosts.absolutePath, 0x1a4) } catch (_: Throwable) {}
         val resolv = File(p.usrEtc, "resolv.conf")
         if (!resolv.exists()) {
             resolv.writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
         }
+        try { Os.chmod(resolv.absolutePath, 0x1a4) } catch (_: Throwable) {}
         AppState.updatePhase(EnginePhase.INSTALLING, "Runtime ready", 95)
     }
 
@@ -256,13 +257,33 @@ object RuntimeInstaller {
             false
         }
 
-    private fun ensureExecutable(dir: File) {
-        if (!dir.isDirectory) return
-        dir.listFiles()?.forEach { f ->
-            if (f.isFile && !isSymlink(f)) {
-                try { Os.chmod(f.absolutePath, 0x1ed) } catch (_: Throwable) {}
+    private fun normalizeRuntimePermissions(usrDir: File, p: Paths) {
+        val binPrefix = p.usrBin.absolutePath
+        val libexecPrefix = File(p.usr, "libexec").absolutePath
+        val usrTmpPath = p.usrTmp.absolutePath
+        val usrVarTmpPath = p.usrVarTmp.absolutePath
+
+        fun walk(f: File) {
+            if (isSymlink(f)) return
+            val path = f.absolutePath
+            if (f.isDirectory) {
+                val dirMode = if (path == usrTmpPath || path == usrVarTmpPath) 0x1ff else 0x1ed
+                try { Os.chmod(path, dirMode) } catch (_: Throwable) {}
+                f.listFiles()?.forEach { walk(it) }
+            } else if (f.isFile) {
+                val isExe = path.startsWith("$binPrefix/") ||
+                    path.startsWith("$libexecPrefix/") ||
+                    f.name.endsWith(".so") ||
+                    f.name.contains(".so.")
+                val mode = if (isExe) 0x1ed else 0x1a4
+                try { Os.chmod(path, mode) } catch (_: Throwable) {}
             }
         }
+
+        if (usrDir.isDirectory) {
+            walk(usrDir)
+        }
+        p.ensureDirs()
     }
 
     private fun extractGzAsset(ctx: Context, assetName: String, outFile: File) {

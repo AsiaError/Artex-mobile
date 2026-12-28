@@ -1,0 +1,81 @@
+name: Release APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "patches/**"
+      - "scripts/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Go 1.26
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build ARTEX Mobile APK
+        run: |
+          chmod +x scripts/build-all.sh scripts/build-runtime.py
+          bash scripts/build-all.sh
+
+      - name: Prepare release artifacts
+        id: prep
+        run: |
+          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/artex-mobile-v2.2.0-arm64.apk
+          (cd dist && sha256sum artex-mobile-v2.2.0-arm64.apk > SHA256SUMS.txt)
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artex-mobile-apk
+          path: dist/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.prep.outputs.version_name }}
+          name: ARTEX Mobile v${{ steps.prep.outputs.version_name }}
+          files: |
+            dist/artex-mobile-v2.2.0-arm64.apk
+            dist/SHA256SUMS.txt
+          generate_release_notes: true
