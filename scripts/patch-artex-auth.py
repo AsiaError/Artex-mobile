@@ -19,25 +19,25 @@ def main() -> None:
 \t\t\twriteAuthError(w, err)
 \t\t\treturn
 \t\t}"""
-    new_require_auth = """\t\tpr, err := s.authenticate(r)
-\t\tif err != nil {
-\t\t\tif os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" && isMobileLoopbackRequest(r) {
-\t\t\t\tuid := int64(1)
-\t\t\t\tif s.m != nil && s.m.pg != nil {
-\t\t\t\t\tif u, uerr := s.m.pg.GetUserByUsername(artexUsername); uerr == nil && u != nil {
-\t\t\t\t\t\tuid = u.ID
-\t\t\t\t\t}
-\t\t\t\t}
-\t\t\t\tpr = Principal{
-\t\t\t\t\tUserID:   uid,
-\t\t\t\t\tUsername: artexUsername,
-\t\t\t\t\tMethod:   AuthPassword,
-\t\t\t\t}
-\t\t\t} else {
-\t\t\t\twriteAuthError(w, err)
-\t\t\t\treturn
-\t\t\t}
-\t\t}"""
+    new_require_auth = """func (s *Server) requireAuth(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || p == "/api/ready" {
+			h.ServeHTTP(w, r)
+			return
+		}
+		pr, err := s.authenticate(r)
+		if err != nil {
+			if os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" && isMobileLoopbackRequest(r) {
+				pr = s.mobilePrincipal()
+			} else {
+				writeAuthError(w, err)
+				return
+			}
+		}
+		h.ServeHTTP(w, withPrincipal(r, pr))
+	})
+}"""
     assert old_require_auth in src, "Could not find requireAuth block in server/auth.go"
     src = src.replace(old_require_auth, new_require_auth, 1)
 
@@ -69,7 +69,19 @@ func isMobileLoopbackRequest(r *http.Request) bool {
 	return err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(expected)) == 1
 }
 
-"""
+func (s *Server) mobilePrincipal() Principal {
+	uid := int64(1)
+	if s.m != nil && s.m.pg != nil {
+		if u, err := s.m.pg.GetUserByUsername(artexUsername); err == nil && u != nil {
+			uid = u.ID
+		}
+	}
+	now := time.Now().UTC()
+	return Principal{
+		UserID: uid, Username: artexUsername, Method: AuthPassword,
+		IssuedAt: now, ExpiresAt: now.Add(jwtTTL),
+	}
+}"""
     insert_before = "func (s *Server) requireAuth("
     assert insert_before in src, "Could not find requireAuth declaration"
     if "func isMobileLoopbackRequest(" not in src:
@@ -111,13 +123,7 @@ func isMobileLoopbackRequest(r *http.Request) bool {
 \t\t\t\t\tpr, err := s.authenticate(r)
 \t\t\t\t\tif err != nil {
 \t\t\t\t\t\tif os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" && isMobileLoopbackRequest(r) {
-\t\t\t\t\t\t\tuid := int64(1)
-\t\t\t\t\t\t\tif s.m != nil && s.m.pg != nil {
-\t\t\t\t\t\t\t\tif u, uerr := s.m.pg.GetUserByUsername(artexUsername); uerr == nil && u != nil {
-\t\t\t\t\t\t\t\t\tuid = u.ID
-\t\t\t\t\t\t\t\t}
-\t\t\t\t\t\t\t}
-\t\t\t\t\t\t\tpr = Principal{UserID: uid, Username: artexUsername, Method: AuthPassword}
+\t\t\t\t\t\t\tpr = s.mobilePrincipal()
 \t\t\t\t\t\t} else {
 \t\t\t\t\t\t\twriteAuthError(w, err)
 \t\t\t\t\t\t\treturn
