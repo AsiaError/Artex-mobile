@@ -256,7 +256,12 @@ class ArtexService : Service() {
             "-exec-uid", "-1",
         )
         pb.directory(p.root)
-        pb.environment().putAll(RuntimeInstaller.buildEnv(this))
+        pb.environment().putAll(
+            RuntimeInstaller.buildEnv(
+                this,
+                mapOf("ARTEX_MOBILE_SESSION_TOKEN" to AppPrefs.mobileSessionToken(this)),
+            )
+        )
         val proc = pb.start()
         artexProcess = proc
         pipeStream(proc.inputStream, LogSource.ARTEX, false)

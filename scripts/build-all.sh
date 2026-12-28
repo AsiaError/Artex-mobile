@@ -10,32 +10,43 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 WORK_DIR="${WORK_DIR:-$ROOT_DIR/.build-work}"
 ARTEX_REPO="${ARTEX_REPO:-https://github.com/BaaRai/ARTEX.git}"
+ARTEX_REF="${ARTEX_REF:-10acfe87c7cddaf46d98373726c32744036bea51}"
 TERMUX_MIRROR="https://packages.termux.dev/apt/termux-main"
 OLD_PREFIX="/data/data/com.termux/"
 NEW_PREFIX="/data/data/com.artexm/"
 
 mkdir -p "$WORK_DIR" "$ROOT_DIR/app/src/main/assets"
 
-echo "[1/5] Fetching / verifying ARTEX source..."
-if [ ! -d "$WORK_DIR/artex-src" ]; then
-  git clone --depth=1 "$ARTEX_REPO" "$WORK_DIR/artex-src"
+echo "[1/6] Fetching / verifying ARTEX source..."
+if [ ! -d "$WORK_DIR/artex-src/.git" ]; then
+  rm -rf "$WORK_DIR/artex-src"
+  git clone --no-checkout "$ARTEX_REPO" "$WORK_DIR/artex-src"
 fi
+git -C "$WORK_DIR/artex-src" fetch --depth=1 origin "$ARTEX_REF"
+git -C "$WORK_DIR/artex-src" checkout --detach FETCH_HEAD
+git -C "$WORK_DIR/artex-src" reset --hard "$ARTEX_REF"
+git -C "$WORK_DIR/artex-src" clean -fdx
+echo "Pinned ARTEX upstream commit: $(git -C "$WORK_DIR/artex-src" rev-parse HEAD)"
 
-echo "[2/5] Applying Android mobile patches..."
+echo "[2/6] Applying Android mobile patches..."
 cp "$ROOT_DIR/patches/android_mobile.go" "$WORK_DIR/artex-src/cmd/artex/android_mobile.go"
 python3 "$ROOT_DIR/scripts/patch-artex-auth.py" "$WORK_DIR/artex-src/server/auth.go"
-if git -C "$WORK_DIR/artex-src" apply --check "$ROOT_DIR/patches/artex-mobile.patch" >/dev/null 2>&1; then
-  git -C "$WORK_DIR/artex-src" apply "$ROOT_DIR/patches/artex-mobile.patch"
-else
-  echo "artex-mobile.patch already applied or skipped."
-fi
+gofmt -w "$WORK_DIR/artex-src/server/auth.go" "$WORK_DIR/artex-src/server/routes.go" "$WORK_DIR/artex-src/server/artex_mobile_auth_test.go"
+git -C "$WORK_DIR/artex-src" apply --check "$ROOT_DIR/patches/artex-mobile.patch"
+git -C "$WORK_DIR/artex-src" apply "$ROOT_DIR/patches/artex-mobile.patch"
 
-echo "[3/5] Building static Next.js web UI..."
-(cd "$WORK_DIR/artex-src/web" && npm ci --ignore-scripts && npm run build:static)
+echo "[3/6] Building static Next.js web UI..."
+(cd "$WORK_DIR/artex-src/web" && npm ci --ignore-scripts && NEXT_PUBLIC_ARTEX_MOBILE=1 npm run build:static)
 mkdir -p "$WORK_DIR/artex-src/server/webui/dist"
 rsync -a --delete "$WORK_DIR/artex-src/web/out/" "$WORK_DIR/artex-src/server/webui/dist/"
 
-echo "[4/5] Cross-compiling ARTEX linux/arm64 binary..."
+echo "[4/6] Testing ARTEX server middleware and routes..."
+(
+  cd "$WORK_DIR/artex-src"
+  CGO_ENABLED=0 go test ./server
+)
+
+echo "[5/6] Cross-compiling ARTEX linux/arm64 binary..."
 (
   cd "$WORK_DIR/artex-src"
   CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build \
@@ -47,7 +58,7 @@ echo "[4/5] Cross-compiling ARTEX linux/arm64 binary..."
   gzip -9 -c "$WORK_DIR/artex" > "$ROOT_DIR/app/src/main/assets/artex.bin"
 )
 
-echo "[5/5] Packaging runtime, skills, wordlists & building APK..."
+echo "[6/6] Packaging runtime, skills, wordlists & building APK..."
 if [ ! -f "$ROOT_DIR/app/src/main/assets/runtime.bin" ]; then
   python3 "$ROOT_DIR/scripts/build-runtime.py" "$ROOT_DIR/app/src/main/assets/runtime.bin"
 fi

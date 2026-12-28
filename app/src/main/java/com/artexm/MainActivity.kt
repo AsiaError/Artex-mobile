@@ -216,6 +216,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         topBar = buildTopBar()
+        // Full-screen ARTEX UI: native runtime controls are not the app home screen.
+        topBar.visibility = View.GONE
         rootLayout.addView(topBar)
 
         contentFrame = FrameLayout(this).apply {
@@ -233,6 +235,7 @@ class MainActivity : AppCompatActivity() {
         rootLayout.addView(contentFrame)
 
         bottomNav = buildBottomNav()
+        bottomNav.visibility = View.GONE
         rootLayout.addView(bottomNav)
     }
 
@@ -275,7 +278,7 @@ class MainActivity : AppCompatActivity() {
 
             addView(headerActionChip("↻") {
                 if (activeTab == Tab.CONSOLE && AppState.phase == EnginePhase.RUNNING) {
-                    webView.loadUrl(AppPrefs.consoleUrl(context))
+                    loadMobileHome()
                 } else {
                     ArtexService.restartEngine(context)
                     toast("Restarting engine…")
@@ -321,19 +324,21 @@ class MainActivity : AppCompatActivity() {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
-                allowFileAccess = true
+                // ARTEX is served from the app-local HTTP loopback server; the WebView
+                // does not need direct file:// access or insecure mixed-content loads.
+                allowFileAccess = false
                 allowContentAccess = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 builtInZoomControls = true
                 displayZoomControls = false
                 setSupportZoom(true)
-                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 cacheMode = WebSettings.LOAD_DEFAULT
                 mediaPlaybackRequiresUserGesture = false
             }
             CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
 
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -363,7 +368,7 @@ class MainActivity : AppCompatActivity() {
                     if (request?.isForMainFrame == true && AppState.phase == EnginePhase.RUNNING) {
                         handler.postDelayed({
                             if (AppState.phase == EnginePhase.RUNNING) {
-                                view?.loadUrl(AppPrefs.consoleUrl(this@MainActivity))
+                                loadMobileHome()
                             }
                         }, 1500L)
                     }
@@ -402,6 +407,8 @@ class MainActivity : AppCompatActivity() {
                     val req = DownloadManager.Request(Uri.parse(url)).apply {
                         setMimeType(mimetype)
                         addRequestHeader("User-Agent", userAgent)
+                        addRequestHeader("Authorization", "Bearer artex-mobile-local")
+                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
                         setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "artex-export")
                     }
@@ -949,6 +956,23 @@ class MainActivity : AppCompatActivity() {
         exitFullscreenBtn.visibility = if (enabled) View.VISIBLE else View.GONE
     }
 
+    private fun loadMobileHome() {
+        val baseUrl = AppPrefs.consoleUrl(this)
+        val token = AppPrefs.mobileSessionToken(this)
+        val cookie = "artex_mobile_session=$token; Path=/; SameSite=Strict; HttpOnly"
+        CookieManager.getInstance().setCookie(baseUrl, cookie) { accepted ->
+            CookieManager.getInstance().flush()
+            if (accepted) {
+                webView.loadUrl("$baseUrl/chat/")
+            } else {
+                AppState.appendLog(LogSource.SYS, "Unable to establish the private local WebView session.", isError = true)
+                bootTitle.text = "Unable to open secure local session"
+                bootMessage.text = "Restart ARTEX Mobile and try again."
+                bootOverlay.visibility = View.VISIBLE
+            }
+        }
+    }
+
     private fun refreshUiState() {
         val phase = AppState.phase
         headerSubtitle.text = AppState.statusMessage
@@ -966,7 +990,7 @@ class MainActivity : AppCompatActivity() {
             bootOverlay.visibility = View.GONE
             if (!webLoadedOnce) {
                 webLoadedOnce = true
-                webView.loadUrl(AppPrefs.consoleUrl(this))
+                loadMobileHome()
             }
         } else {
             bootOverlay.visibility = View.VISIBLE
@@ -1240,10 +1264,7 @@ class MainActivity : AppCompatActivity() {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 perms.add(Manifest.permission.POST_NOTIFICATIONS)
             }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
-                perms.add(Manifest.permission.READ_MEDIA_IMAGES)
-            }
-        } else {
+        } else if (Build.VERSION.SDK_INT < 29) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                 perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
@@ -1258,13 +1279,12 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("artex_mobile_prefs", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("prompted_sys_perms", false)) {
             prefs.edit().putBoolean("prompted_sys_perms", true).apply()
-            val needsStorage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             val needsBattery = !pm.isIgnoringBatteryOptimizations(packageName)
-            if (needsStorage || needsBattery) {
+            if (needsBattery) {
                 AlertDialog.Builder(this)
-                    .setTitle("Background & Storage Permissions")
-                    .setMessage("To keep ARTEX running smoothly in the background on Android 16 and access your Download folder like Termux, please allow All Files Access and Unrestricted Battery.")
+                    .setTitle("Background execution")
+                    .setMessage("Allow unrestricted battery usage so the ARTEX engine and running tasks can continue while the app is in the background. You can choose Later and change this in Android settings.")
                     .setPositiveButton("Allow") { _, _ ->
                         openSystemStorageAndBatteryPermissions()
                     }
@@ -1286,19 +1306,7 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Throwable) {}
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-            try {
-                startActivity(
-                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                        data = Uri.parse("package:$packageName")
-                    }
-                )
-            } catch (_: Throwable) {
-                try {
-                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                } catch (_: Throwable) {}
-            }
-        }
+
     }
 
     private val cBg = Color.parseColor("#FFFFFF")

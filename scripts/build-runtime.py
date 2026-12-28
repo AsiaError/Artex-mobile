@@ -2,6 +2,7 @@
 """Build trimmed, binary-patched Termux aarch64 PostgreSQL + shell runtime.bin."""
 
 import gzip
+import hashlib
 import os
 import re
 import shutil
@@ -82,8 +83,7 @@ def resolve_deps(pkgs: dict[str, dict[str, str]], roots: list[str]) -> list[str]
         if name in visited or name in SKIP_PACKAGES:
             continue
         if name not in pkgs:
-            print(f"[warn] package not found in index: {name}", file=sys.stderr)
-            continue
+            raise RuntimeError(f"Required runtime dependency is missing from the Termux package index: {name}")
         visited.add(name)
         order.append(name)
 
@@ -100,7 +100,11 @@ def resolve_deps(pkgs: dict[str, dict[str, str]], roots: list[str]) -> list[str]
                 if cand in pkgs and cand not in SKIP_PACKAGES:
                     chosen = cand
                     break
-            if chosen and chosen not in visited:
+            if chosen is None:
+                alternatives = [re.sub(r"\s*\(.*?\)", "", alt).strip().split(":")[0].strip() for alt in part.split("|")]
+                if not all(candidate in SKIP_PACKAGES for candidate in alternatives):
+                    raise RuntimeError(f"No available package alternative for dependency {part!r} required by {name}")
+            elif chosen not in visited:
                 queue.append(chosen)
     return order
 
@@ -113,10 +117,20 @@ def download_and_extract(pkgs: dict[str, dict[str, str]], names: list[str], stag
 
     for i, name in enumerate(names, 1):
         filename = pkgs[name]["Filename"]
+        expected_sha256 = pkgs[name].get("SHA256", "").strip().lower()
+        if not expected_sha256:
+            raise RuntimeError(f"Package index has no SHA256 checksum for {name}")
         url = f"{TERMUX_MIRROR}/{filename}"
         deb_path = os.path.join(deb_dir, os.path.basename(filename))
         print(f"[{i}/{len(names)}] Fetching {name}...")
         urllib.request.urlretrieve(url, deb_path)
+        digest = hashlib.sha256()
+        with open(deb_path, "rb") as package_file:
+            for chunk in iter(lambda: package_file.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest().lower() != expected_sha256:
+            os.remove(deb_path)
+            raise RuntimeError(f"SHA256 verification failed for runtime package {name}")
         subprocess.run(["dpkg-deb", "-x", deb_path, extract_dir], check=True)
 
 

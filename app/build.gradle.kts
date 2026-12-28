@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val releaseStorePath = providers.environmentVariable("ARTEX_KEYSTORE_PATH").orNull
+val releaseStorePassword = providers.environmentVariable("ARTEX_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("ARTEX_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("ARTEX_KEY_PASSWORD").orNull
+
 android {
     namespace = "com.artexm"
     compileSdk = 35
@@ -15,11 +20,22 @@ android {
         // Target API 28 so unrooted Android 8–16 allows execve() of bundled runtime binaries
         // and versioned shared libraries directly from filesDir without requiring Termux.
         targetSdk = 28
-        versionCode = 5
-        versionName = "2.2.0-mobile.5"
+        versionCode = 8
+        versionName = "2.2.0-mobile.8"
 
         ndk {
             abiFilters += "arm64-v8a"
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            if (!releaseStorePath.isNullOrBlank()) {
+                storeFile = file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -30,8 +46,19 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Sign with debug key when no release keystore is configured so APK is directly installable.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sign release APKs with the persistent keystore supplied by CI secrets.
+            signingConfig = if (
+    !releaseStorePath.isNullOrBlank() &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+) {
+    signingConfigs.getByName("release")
+} else {
+    // CI may build a non-publishable preview APK while the owner configures
+    // the stable release key. Never publish this debug-signed artifact.
+    signingConfigs.getByName("debug")
+}
         }
         debug {
             isMinifyEnabled = false

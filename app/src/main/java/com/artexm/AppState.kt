@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -166,9 +168,28 @@ object AppPrefs {
     private const val KEY_PORT = "console_port"
     private const val KEY_PROXY_PORT = "proxy_port"
     private const val KEY_PG_PORT = "pg_port"
+    private const val KEY_MOBILE_SESSION_TOKEN = "mobile_session_token"
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun mobileSessionToken(ctx: Context): String {
+        val store = prefs(ctx)
+        val existing = store.getString(KEY_MOBILE_SESSION_TOKEN, null)
+        if (!existing.isNullOrBlank()) return existing
+
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        val token = Base64.encodeToString(
+            bytes,
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+        )
+        check(store.edit().putString(KEY_MOBILE_SESSION_TOKEN, token).commit()) {
+            "Unable to persist the local ARTEX session token"
+        }
+        return token
+    }
 
     fun useExternalDb(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_USE_EXTERNAL_DB, false)
     fun setUseExternalDb(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean(KEY_USE_EXTERNAL_DB, v).apply()

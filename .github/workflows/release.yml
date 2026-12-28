@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/mobile-main-ui-no-login
     paths:
       - "app/**"
       - "patches/**"
@@ -16,6 +17,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: artex-mobile-release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-release:
@@ -51,34 +56,80 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Configure stable Android release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARTEX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARTEX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ARTEX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ARTEX_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::warning::Missing GitHub Actions secret: ARTEX_${name}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 1 ]; then
+            echo "RELEASE_SIGNING_AVAILABLE=false" >> "$GITHUB_ENV"
+            echo "Building a debug-signed preview only; no GitHub Release will be published."
+            exit 0
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/artex-mobile-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "ARTEX_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "ARTEX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ARTEX_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ARTEX_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "RELEASE_SIGNING_AVAILABLE=true" >> "$GITHUB_ENV"
+
       - name: Build ARTEX Mobile APK
         run: |
           chmod +x scripts/build-all.sh scripts/build-runtime.py
+          bash -n scripts/build-all.sh
+          python3 -m py_compile scripts/patch-artex-auth.py scripts/build-runtime.py
           bash scripts/build-all.sh
+
+      - name: Verify APK package and signature
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
+          echo "$BADGING" | grep -F "name='com.artexm'"
+          VERSION_NAME=$(awk -F '"' '/versionName/ {print $2; exit}' app/build.gradle.kts)
+          echo "$BADGING" | grep -F "versionName='$VERSION_NAME'"
+          unzip -l "$APK" | grep -E "assets/(artex.bin|runtime.bin|artex_assets.bin)"
+          gzip -dc app/src/main/assets/artex.bin > "$RUNNER_TEMP/artex-mobile-backend"
+          readelf -h "$RUNNER_TEMP/artex-mobile-backend" | grep -F "AArch64"
+          tar -tzf app/src/main/assets/runtime.bin | grep -Fx "usr/bin/psql"
+          tar -tzf app/src/main/assets/runtime.bin | grep -Fx "usr/bin/postgres"
 
       - name: Prepare release artifacts
         id: prep
         run: |
-          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_NAME=$(awk -F '"' '/versionName/ {print $2; exit}' app/build.gradle.kts)
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/artex-mobile-v2.2.0-arm64.apk
-          (cd dist && sha256sum artex-mobile-v2.2.0-arm64.apk > SHA256SUMS.txt)
+          APK_NAME="artex-mobile-${VERSION_NAME}-arm64.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/$APK_NAME"
+          (cd dist && sha256sum "$APK_NAME" > SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: artex-mobile-apk
+          name: ${{ env.RELEASE_SIGNING_AVAILABLE == 'true' && 'artex-mobile-release' || 'artex-mobile-preview' }}
           path: dist/
 
       - name: Publish GitHub Release
+        if: env.RELEASE_SIGNING_AVAILABLE == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.prep.outputs.version_name }}
           name: ARTEX Mobile v${{ steps.prep.outputs.version_name }}
           files: |
-            dist/artex-mobile-v2.2.0-arm64.apk
+            dist/artex-mobile-${{ steps.prep.outputs.version_name }}-arm64.apk
             dist/SHA256SUMS.txt
           generate_release_notes: true
