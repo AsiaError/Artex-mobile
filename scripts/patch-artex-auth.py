@@ -71,7 +71,8 @@ func (s *Server) mobilePrincipal() Principal {
 		UserID: uid, Username: artexUsername, Method: AuthPassword,
 		IssuedAt: now, ExpiresAt: now.Add(jwtTTL),
 	}
-}"""
+}
+"""
     insert_before = "func (s *Server) requireAuth("
     assert insert_before in src, "Could not find requireAuth declaration"
     if "func isMobileLoopbackRequest(" not in src:
