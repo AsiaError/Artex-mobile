@@ -83,6 +83,47 @@ def main() -> None:
 
     with open(path, "w", encoding="utf-8") as f:
         f.write(src)
+
+    # The permission middleware has a second authentication path for wildcard
+    # routes under /api/auth/. Apply the same app-private loopback session there.
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    routes_path = os.path.join(repo_root, "server", "routes.go")
+    with open(routes_path, "r", encoding="utf-8") as f:
+        routes_src = f.read()
+    if '"os"' not in routes_src:
+        assert "import (" in routes_src, "Could not find imports in server/routes.go"
+        routes_src = routes_src.replace("import (", 'import (\n\t"os"', 1)
+    old_route_auth = """\t\t\t\tif _, ok := requestPrincipal(r); !ok {
+\t\t\t\t\tpr, err := s.authenticate(r)
+\t\t\t\t\tif err != nil {
+\t\t\t\t\t\twriteAuthError(w, err)
+\t\t\t\t\t\treturn
+\t\t\t\t\t}
+\t\t\t\t\tr = withPrincipal(r, pr)
+\t\t\t\t}"""
+    new_route_auth = """\t\t\t\tif _, ok := requestPrincipal(r); !ok {
+\t\t\t\t\tpr, err := s.authenticate(r)
+\t\t\t\t\tif err != nil {
+\t\t\t\t\t\tif os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" && isMobileLoopbackRequest(r) {
+\t\t\t\t\t\t\tuid := int64(1)
+\t\t\t\t\t\t\tif s.m != nil && s.m.pg != nil {
+\t\t\t\t\t\t\t\tif u, uerr := s.m.pg.GetUserByUsername(artexUsername); uerr == nil && u != nil {
+\t\t\t\t\t\t\t\t\tuid = u.ID
+\t\t\t\t\t\t\t\t}
+\t\t\t\t\t\t\t}
+\t\t\t\t\t\t\tpr = Principal{UserID: uid, Username: artexUsername, Method: AuthPassword}
+\t\t\t\t\t\t} else {
+\t\t\t\t\t\t\twriteAuthError(w, err)
+\t\t\t\t\t\t\treturn
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t\tr = withPrincipal(r, pr)
+\t\t\t\t}"""
+    assert old_route_auth in routes_src, "Could not find permission middleware authentication block"
+    routes_src = routes_src.replace(old_route_auth, new_route_auth, 1)
+    with open(routes_path, "w", encoding="utf-8") as f:
+        f.write(routes_src)
+
     # Give the Android WebView a client-side session marker. The backend accepts
     # it only with the app-private loopback session cookie; LAN auth stays enabled.
     auth_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "web", "src", "lib", "auth.ts")
