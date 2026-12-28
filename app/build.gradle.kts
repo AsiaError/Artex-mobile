@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val releaseStorePath = providers.environmentVariable("ARTEX_KEYSTORE_PATH").orNull
+val releaseStorePassword = providers.environmentVariable("ARTEX_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("ARTEX_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("ARTEX_KEY_PASSWORD").orNull
+
 android {
     namespace = "com.artexm"
     compileSdk = 35
@@ -23,6 +28,17 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (!releaseStorePath.isNullOrBlank()) {
+                storeFile = file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -31,7 +47,7 @@ android {
                 "proguard-rules.pro"
             )
             // Sign with debug key when no release keystore is configured so APK is directly installable.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isMinifyEnabled = false
