@@ -20,7 +20,7 @@ def main() -> None:
 \t\t}"""
     new_require_auth = """\t\tpr, err := s.authenticate(r)
 \t\tif err != nil {
-\t\t\tif os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" {
+\t\t\tif os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" && isMobileLoopbackRequest(r) {
 \t\t\t\tuid := int64(1)
 \t\t\t\tif s.m != nil && s.m.pg != nil {
 \t\t\t\t\tif u, uerr := s.m.pg.GetUserByUsername(artexUsername); uerr == nil && u != nil {
@@ -39,6 +39,23 @@ def main() -> None:
 \t\t}"""
     assert old_require_auth in src, "Could not find requireAuth block in server/auth.go"
     src = src.replace(old_require_auth, new_require_auth, 1)
+
+    # Restrict passwordless mobile access to loopback clients only. LAN clients
+    # must still authenticate even when the phone's console is shared over Wi-Fi.
+    helper = """func isMobileLoopbackRequest(r *http.Request) bool {
+\thost, _, err := net.SplitHostPort(r.RemoteAddr)
+\tif err != nil {
+\t\thost = r.RemoteAddr
+\t}
+\tip := net.ParseIP(strings.Trim(host, "[]"))
+\treturn ip != nil && ip.IsLoopback()
+}
+
+"""
+    insert_before = "func (s *Server) requireAuth("
+    assert insert_before in src, "Could not find requireAuth declaration"
+    if "func isMobileLoopbackRequest(" not in src:
+        src = src.replace(insert_before, helper + insert_before, 1)
 
     # 2. Patch authStatus to report initialized: true when ARTEX_MOBILE_NO_AUTH=1
     old_auth_status = """func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {"""
@@ -61,7 +78,19 @@ def main() -> None:
 
     with open(path, "w", encoding="utf-8") as f:
         f.write(src)
-    print("Patched server/auth.go for ARTEX_MOBILE_NO_AUTH=1")
+    # Give the Android WebView a client-side session marker. The backend accepts
+    # it only from loopback requests; the normal API and database stay enabled.
+    auth_path = path.rsplit("/", 1)[0] + "/web/src/lib/auth.ts"
+    with open(auth_path, "r", encoding="utf-8") as f:
+        auth_src = f.read()
+    old_token = 'return localStorage.getItem(TOKEN_KEY) ?? (process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null);'
+    new_token = 'return localStorage.getItem(TOKEN_KEY) ?? (process.env.NEXT_PUBLIC_ARTEX_MOBILE === "1" ? "artex-mobile-local" : process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null);'
+    assert old_token in auth_src, "Could not find auth token fallback"
+    auth_src = auth_src.replace(old_token, new_token, 1)
+    with open(auth_path, "w", encoding="utf-8") as f:
+        f.write(auth_src)
+
+    print("Patched ARTEX Mobile local auto-entry (loopback-only auth bypass)")
 
 
 if __name__ == "__main__":
