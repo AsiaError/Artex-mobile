@@ -1262,10 +1262,7 @@ class MainActivity : AppCompatActivity() {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 perms.add(Manifest.permission.POST_NOTIFICATIONS)
             }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
-                perms.add(Manifest.permission.READ_MEDIA_IMAGES)
-            }
-        } else {
+        } else if (Build.VERSION.SDK_INT < 29) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                 perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
@@ -1280,13 +1277,12 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("artex_mobile_prefs", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("prompted_sys_perms", false)) {
             prefs.edit().putBoolean("prompted_sys_perms", true).apply()
-            val needsStorage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             val needsBattery = !pm.isIgnoringBatteryOptimizations(packageName)
-            if (needsStorage || needsBattery) {
+            if (needsBattery) {
                 AlertDialog.Builder(this)
-                    .setTitle("Background & Storage Permissions")
-                    .setMessage("To keep ARTEX running smoothly in the background on Android 16 and access your Download folder like Termux, please allow All Files Access and Unrestricted Battery.")
+                    .setTitle("Background execution")
+                    .setMessage("Allow unrestricted battery usage so the ARTEX engine and running tasks can continue while the app is in the background. You can choose Later and change this in Android settings.")
                     .setPositiveButton("Allow") { _, _ ->
                         openSystemStorageAndBatteryPermissions()
                     }
@@ -1308,19 +1304,7 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Throwable) {}
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-            try {
-                startActivity(
-                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                        data = Uri.parse("package:$packageName")
-                    }
-                )
-            } catch (_: Throwable) {
-                try {
-                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                } catch (_: Throwable) {}
-            }
-        }
+
     }
 
     private val cBg = Color.parseColor("#FFFFFF")
