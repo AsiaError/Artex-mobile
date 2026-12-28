@@ -358,6 +358,9 @@ class MainActivity : AppCompatActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     injectMobileResponsiveCss(view)
+                    if (AppState.phase == EnginePhase.RUNNING) {
+                        bootOverlay.visibility = View.GONE
+                    }
                 }
 
                 override fun onReceivedError(
@@ -365,12 +368,22 @@ class MainActivity : AppCompatActivity() {
                     request: WebResourceRequest?,
                     error: WebResourceError?,
                 ) {
-                    if (request?.isForMainFrame == true && AppState.phase == EnginePhase.RUNNING) {
-                        handler.postDelayed({
-                            if (AppState.phase == EnginePhase.RUNNING) {
-                                loadMobileHome()
-                            }
-                        }, 1500L)
+                    if (request?.isForMainFrame == true) {
+                        val code = error?.errorCode ?: -1
+                        val description = error?.description?.toString() ?: "Unknown WebView error"
+                        AppState.appendLog(
+                            LogSource.SYS,
+                            "Main page load failed ($code): $description",
+                            isError = true,
+                        )
+                        if (AppState.phase == EnginePhase.RUNNING) {
+                            bootTitle.text = "Unable to load ARTEX"
+                            bootMessage.text = "The engine is still running, but the main page could not be opened. Check View Logs, then tap Retry Open."
+                            bootProgress.visibility = View.GONE
+                            bootActionBtn.text = "Retry Open"
+                            bootActionBtn.visibility = View.VISIBLE
+                            bootOverlay.visibility = View.VISIBLE
+                        }
                     }
                 }
             }
@@ -491,7 +504,12 @@ class MainActivity : AppCompatActivity() {
                 ).apply { topMargin = dp(24) }
             }
             bootActionBtn = styledButton("Start Engine", cAccent, cBg) {
-                ArtexService.startEngine(context)
+                if (AppState.phase == EnginePhase.RUNNING) {
+                    bootOverlay.visibility = View.GONE
+                    loadMobileHome()
+                } else {
+                    ArtexService.startEngine(context)
+                }
             }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)
