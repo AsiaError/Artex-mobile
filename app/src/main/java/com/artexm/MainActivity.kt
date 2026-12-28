@@ -366,7 +366,7 @@ class MainActivity : AppCompatActivity() {
                     if (request?.isForMainFrame == true && AppState.phase == EnginePhase.RUNNING) {
                         handler.postDelayed({
                             if (AppState.phase == EnginePhase.RUNNING) {
-                                view?.loadUrl(AppPrefs.consoleUrl(this@MainActivity) + "/function/tasks/")
+                                view?.loadUrl(AppPrefs.consoleUrl(this@MainActivity) + "/chat/")
                             }
                         }, 1500L)
                     }
@@ -969,7 +969,7 @@ class MainActivity : AppCompatActivity() {
             bootOverlay.visibility = View.GONE
             if (!webLoadedOnce) {
                 webLoadedOnce = true
-                webView.loadUrl(AppPrefs.consoleUrl(this) + "/function/tasks/")
+                webView.loadUrl(AppPrefs.consoleUrl(this) + "/chat/")
             }
         } else {
             bootOverlay.visibility = View.VISIBLE
