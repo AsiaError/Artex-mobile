@@ -19,14 +19,7 @@ def main() -> None:
 \t\t\twriteAuthError(w, err)
 \t\t\treturn
 \t\t}"""
-    new_require_auth = """func (s *Server) requireAuth(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := r.URL.Path
-		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || p == "/api/ready" {
-			h.ServeHTTP(w, r)
-			return
-		}
-		pr, err := s.authenticate(r)
+    new_require_auth = """		pr, err := s.authenticate(r)
 		if err != nil {
 			if os.Getenv("ARTEX_MOBILE_NO_AUTH") == "1" && isMobileLoopbackRequest(r) {
 				pr = s.mobilePrincipal()
@@ -34,10 +27,7 @@ def main() -> None:
 				writeAuthError(w, err)
 				return
 			}
-		}
-		h.ServeHTTP(w, withPrincipal(r, pr))
-	})
-}"""
+		}"""
     assert old_require_auth in src, "Could not find requireAuth block in server/auth.go"
     src = src.replace(old_require_auth, new_require_auth, 1)
 
