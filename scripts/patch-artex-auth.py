@@ -130,6 +130,112 @@ func isMobileLoopbackRequest(r *http.Request) bool {
     with open(routes_path, "w", encoding="utf-8") as f:
         f.write(routes_src)
 
+    # Exercise the local-session boundary in the same server package that is built.
+    test_path = os.path.join(repo_root, "server", "artex_mobile_auth_test.go")
+    mobile_test = """package server
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/Autumn-27/artex/server/perm"
+)
+
+func mobileTestRequest(path, remote, token string) *http.Request {
+	r := httptest.NewRequest(http.MethodGet, path, nil)
+	r.RemoteAddr = remote
+	if token != "" {
+		r.AddCookie(&http.Cookie{Name: "artex_mobile_session", Value: token})
+	}
+	return r
+}
+
+func TestArtexMobileLoopbackSessionRequiresPrivateCookie(t *testing.T) {
+	old := artexMobileSessionToken
+	artexMobileSessionToken = "test-private-token"
+	defer func() { artexMobileSessionToken = old }()
+
+	cases := []struct {
+		name   string
+		remote string
+		token  string
+		want   bool
+	}{
+		{"loopback with app cookie", "127.0.0.1:1234", "test-private-token", true},
+		{"loopback without cookie", "127.0.0.1:1234", "", false},
+		{"loopback with wrong cookie", "127.0.0.1:1234", "wrong", false},
+		{"LAN with copied cookie", "192.168.1.20:1234", "test-private-token", false},
+		{"IPv6 loopback with app cookie", "[::1]:1234", "test-private-token", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := mobileTestRequest("http://127.0.0.1/api/test", tc.remote, tc.token)
+			if got := isMobileLoopbackRequest(r); got != tc.want {
+				t.Fatalf("isMobileLoopbackRequest() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestArtexMobileRequireAuthAllowsOnlyPrivateLoopbackSession(t *testing.T) {
+	t.Setenv("ARTEX_MOBILE_NO_AUTH", "1")
+	old := artexMobileSessionToken
+	artexMobileSessionToken = "test-private-token"
+	defer func() { artexMobileSessionToken = old }()
+
+	called := false
+	s := &Server{}
+	h := s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		pr, ok := requestPrincipal(r)
+		if !ok || pr.Username != artexUsername || pr.UserID != 1 {
+			t.Errorf("unexpected mobile principal: %+v, present=%v", pr, ok)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	local := httptest.NewRecorder()
+	h.ServeHTTP(local, mobileTestRequest("http://127.0.0.1/api/private", "127.0.0.1:1234", "test-private-token"))
+	if local.Code != http.StatusNoContent || !called {
+		t.Fatalf("local request status=%d handlerCalled=%v", local.Code, called)
+	}
+
+	called = false
+	remote := httptest.NewRecorder()
+	h.ServeHTTP(remote, mobileTestRequest("http://127.0.0.1/api/private", "192.168.1.20:1234", "test-private-token"))
+	if remote.Code != http.StatusUnauthorized || called {
+		t.Fatalf("LAN request status=%d handlerCalled=%v, want 401 and no handler", remote.Code, called)
+	}
+}
+
+func TestArtexMobilePermissionFallbackUsesSameSessionGate(t *testing.T) {
+	t.Setenv("ARTEX_MOBILE_NO_AUTH", "1")
+	old := artexMobileSessionToken
+	artexMobileSessionToken = "test-private-token"
+	defer func() { artexMobileSessionToken = old }()
+
+	mux := newAPIMux()
+	s := &Server{}
+	called := false
+	s.handle(mux, "GET /api/{kind}/items", perm.Authenticated, func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		if _, ok := requestPrincipal(r); !ok {
+			t.Error("permission fallback did not attach a principal")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	h := s.requireAuth(s.requirePerm(mux))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, mobileTestRequest("http://127.0.0.1/api/auth/items", "127.0.0.1:1234", "test-private-token"))
+	if rec.Code != http.StatusNoContent || !called {
+		t.Fatalf("permission fallback status=%d handlerCalled=%v", rec.Code, called)
+	}
+}
+"""
+    with open(test_path, "w", encoding="utf-8") as f:
+        f.write(mobile_test)
+
     # Give the Android WebView a client-side session marker. The backend accepts
     # it only with the app-private loopback session cookie; LAN auth stays enabled.
     auth_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "web", "src", "lib", "auth.ts")
