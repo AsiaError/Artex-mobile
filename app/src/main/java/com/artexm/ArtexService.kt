@@ -115,7 +115,7 @@ class ArtexService : Service() {
         }
         stopping.set(false)
         try {
-            acquireWakeLockIfEnabled()
+            acquireEngineWakeLock()
             ensureFreePorts()
 
             // 1. Ensure bundled runtime + ARTEX arm64 binary + skills are unpacked
@@ -395,17 +395,23 @@ class ArtexService : Service() {
         return false
     }
 
-    private fun acquireWakeLockIfEnabled() {
-        if (!AppPrefs.keepAwake(this)) {
-            releaseWakeLock()
-            return
-        }
+    /**
+     * Keep the CPU awake for the lifetime of the foreground ARTEX service.
+     * This is deliberately independent from the UI's "Keep Screen Awake" setting:
+     * the display may turn off while PostgreSQL and ARTEX continue working.
+     *
+     * The lock is released only when the engine is explicitly stopped or the
+     * service is destroyed. No fixed 12-hour timeout, so long-running tasks do
+     * not silently lose the CPU wake lock after half a day.
+     */
+    private fun acquireEngineWakeLock() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ArtexMobile::EngineWakeLock").apply {
             setReferenceCounted(false)
-            acquire(12 * 60 * 60 * 1000L)
+            acquire()
         }
+        AppState.appendLog(LogSource.SYS, "Engine WakeLock held (CPU may sleep screen-off; released on engine stop).")
     }
 
     private fun releaseWakeLock() {
