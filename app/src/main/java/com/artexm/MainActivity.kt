@@ -721,15 +721,15 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(12) }
         }
-        btnRow.addView(styledButton("Start", cOk, cBg) {
+        btnRow.addView(styledButton("Start", cOk, Color.WHITE) {
             ArtexService.startEngine(this)
             toast("Starting engine…")
         }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) } })
-        btnRow.addView(styledButton("Restart", cAccent, cBg) {
+        btnRow.addView(styledButton("Restart", cAccent, Color.WHITE) {
             ArtexService.restartEngine(this)
             toast("Restarting engine…")
         }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) } })
-        btnRow.addView(styledButton("Stop", cErr, cText) {
+        btnRow.addView(styledButton("Stop", cErr, Color.WHITE) {
             ArtexService.stopEngine(this)
             toast("Stopping engine…")
         }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f) })
@@ -748,7 +748,7 @@ class MainActivity : AppCompatActivity() {
             background = roundedDrawable(cBg, cBorder, 8f)
         }
         ctrlTokenCard.addView(ctrlTokenVal)
-        ctrlTokenCard.addView(styledButton("Copy Setup Token", cAccent, cBg) {
+        ctrlTokenCard.addView(styledButton("Copy Setup Token", cAccent, Color.WHITE) {
             copyText("ARTEX Setup Token", AppState.setupToken)
         }.apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -838,7 +838,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(38)
             ).apply { bottomMargin = dp(8) }
         })
-        maintCard.addView(styledButton("Reset Local Database & Keys", Color.parseColor("#3B1419"), cErr) {
+        maintCard.addView(styledButton("Reset Local Database & Keys", Color.parseColor("#FEE2E2"), cErr) {
             AlertDialog.Builder(this)
                 .setTitle("Reset Database?")
                 .setMessage("This deletes all local PostgreSQL data, tasks, findings, and keys, then re-initializes a fresh database.")
@@ -964,7 +964,12 @@ class MainActivity : AppCompatActivity() {
                 EnginePhase.ERROR -> "Engine hit an error"
                 EnginePhase.RUNNING -> "Running"
             }
-            bootMessage.text = AppState.statusMessage
+            bootMessage.text = if (phase == EnginePhase.ERROR) {
+                val tail = AppState.snapshotLogs().takeLast(5).joinToString("\n") { "[${it.source.tag}] ${it.text}" }
+                if (tail.isNotBlank()) "${AppState.statusMessage}\n\n$tail" else AppState.statusMessage
+            } else {
+                AppState.statusMessage
+            }
             bootProgress.progress = AppState.installProgress
             bootActionBtn.visibility = if (phase == EnginePhase.STOPPED || phase == EnginePhase.ERROR) {
                 View.VISIBLE
@@ -1024,11 +1029,15 @@ class MainActivity : AppCompatActivity() {
     private fun injectMobileResponsiveCss(view: WebView?) {
         val js = """
             (function(){
+              try {
+                document.documentElement.classList.remove('dark');
+                document.documentElement.style.colorScheme = 'light';
+              } catch(e) {}
               if (document.getElementById('artex-mobile-fit')) return;
               var st = document.createElement('style');
               st.id = 'artex-mobile-fit';
               st.textContent = `
-                html, body { max-width: 100vw !important; overflow-x: hidden !important; }
+                html, body { max-width: 100vw !important; overflow-x: hidden !important; color-scheme: light !important; }
                 table { display: block !important; width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
                 pre { max-width: 100% !important; overflow-x: auto !important; }
                 [role="dialog"] { max-width: calc(100vw - 16px) !important; max-height: calc(100dvh - 24px) !important; overflow-y: auto !important; }
@@ -1211,15 +1220,15 @@ class MainActivity : AppCompatActivity() {
             setColor(color)
         }
 
-    private val cBg = Color.parseColor("#0A0E14")
-    private val cSurface = Color.parseColor("#111824")
-    private val cSurfaceAlt = Color.parseColor("#162030")
-    private val cBorder = Color.parseColor("#223047")
-    private val cAccent = Color.parseColor("#00D4AA")
-    private val cBlue = Color.parseColor("#38BDF8")
-    private val cOk = Color.parseColor("#10B981")
-    private val cWarn = Color.parseColor("#F59E0B")
-    private val cErr = Color.parseColor("#EF4444")
-    private val cText = Color.parseColor("#F1F5F9")
-    private val cMuted = Color.parseColor("#94A3B8")
+    private val cBg = Color.parseColor("#FFFFFF")
+    private val cSurface = Color.parseColor("#F8FAFC")
+    private val cSurfaceAlt = Color.parseColor("#F1F5F9")
+    private val cBorder = Color.parseColor("#E2E8F0")
+    private val cAccent = Color.parseColor("#0D9488")
+    private val cBlue = Color.parseColor("#0284C7")
+    private val cOk = Color.parseColor("#059669")
+    private val cWarn = Color.parseColor("#D97706")
+    private val cErr = Color.parseColor("#DC2626")
+    private val cText = Color.parseColor("#0F172A")
+    private val cMuted = Color.parseColor("#64748B")
 }

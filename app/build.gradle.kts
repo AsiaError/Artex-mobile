@@ -15,8 +15,8 @@ android {
         // Target API 28 so unrooted Android 8–16 allows execve() of bundled runtime binaries
         // and versioned shared libraries directly from filesDir without requiring Termux.
         targetSdk = 28
-        versionCode = 2
-        versionName = "2.2.0-mobile.2"
+        versionCode = 3
+        versionName = "2.2.0-mobile.3"
 
         ndk {
             abiFilters += "arm64-v8a"

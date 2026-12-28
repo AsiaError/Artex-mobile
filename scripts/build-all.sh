@@ -23,6 +23,7 @@ fi
 
 echo "[2/5] Applying Android mobile patches..."
 cp "$ROOT_DIR/patches/android_mobile.go" "$WORK_DIR/artex-src/cmd/artex/android_mobile.go"
+python3 "$ROOT_DIR/scripts/patch-artex-auth.py" "$WORK_DIR/artex-src/server/auth.go"
 if git -C "$WORK_DIR/artex-src" apply --check "$ROOT_DIR/patches/artex-mobile.patch" >/dev/null 2>&1; then
   git -C "$WORK_DIR/artex-src" apply "$ROOT_DIR/patches/artex-mobile.patch"
 else

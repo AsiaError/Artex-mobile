@@ -57,6 +57,8 @@ object RuntimeInstaller {
         env["HOME"] = p.home.absolutePath
         // Use usr/tmp to match libandroid-shmem & libandroid-posix-semaphore hardcoded paths
         env["TMPDIR"] = p.usrTmp.absolutePath
+        env["TEMP"] = p.usrTmp.absolutePath
+        env["TMP"] = p.usrTmp.absolutePath
         env["PREFIX"] = p.usr.absolutePath
         env["PATH"] = "${p.bin.absolutePath}:${p.usrBin.absolutePath}:/system/bin:/system/xbin"
         env["LD_LIBRARY_PATH"] = p.usrLib.absolutePath
@@ -74,6 +76,7 @@ object RuntimeInstaller {
         }
         env["SHELL"] = File(p.usrBin, "bash").absolutePath
         env["ARTEX_ALLOW_UNISOLATED"] = "1"
+        env["ARTEX_MOBILE_NO_AUTH"] = "1"
         env["ARTEX_CONFIG"] = p.configJson.absolutePath
         env["ARTEX_JWT_KEY_DIR"] = p.keys.absolutePath
         env["ARTEX_SKILL_DIR"] = p.skills.absolutePath
@@ -128,13 +131,11 @@ object RuntimeInstaller {
     }
 
     fun writeConfigJson(ctx: Context, p: Paths = paths(ctx)) {
-        if (p.configJson.exists()) return
-        val example = File(p.root, "config.example.json")
-        if (example.exists()) {
-            p.configJson.writeText(example.readText())
-        } else {
-            p.configJson.writeText("{}\n")
+        if (p.configJson.exists()) {
+            val current = try { p.configJson.readText() } catch (_: Throwable) { "" }
+            if (!current.contains("/opt/artex/skills")) return
         }
+        p.configJson.writeText("{}\n")
     }
 
     fun ensurePostgresInitialized(ctx: Context) {

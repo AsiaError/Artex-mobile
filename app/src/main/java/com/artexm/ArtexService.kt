@@ -110,6 +110,9 @@ class ArtexService : Service() {
     }
 
     private fun bootSequence() {
+        if (artexProcess?.isAlive == true) {
+            stopAllProcesses()
+        }
         stopping.set(false)
         try {
             acquireWakeLockIfEnabled()

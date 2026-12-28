@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ArtexMobile" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.ArtexMobile" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:colorBackground">@color/bg_obsidian</item>
         <item name="colorPrimary">@color/accent_cyan</item>
-        <item name="colorOnPrimary">@color/bg_obsidian</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorSurface">@color/bg_surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
-        <item name="android:statusBarColor">@color/bg_obsidian</item>
+        <item name="android:statusBarColor">@color/bg_surface</item>
         <item name="android:navigationBarColor">@color/bg_surface</item>
         <item name="android:windowBackground">@color/bg_obsidian</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
