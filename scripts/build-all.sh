@@ -31,6 +31,7 @@ echo "Pinned ARTEX upstream commit: $(git -C "$WORK_DIR/artex-src" rev-parse HEA
 echo "[2/6] Applying Android mobile patches..."
 cp "$ROOT_DIR/patches/android_mobile.go" "$WORK_DIR/artex-src/cmd/artex/android_mobile.go"
 python3 "$ROOT_DIR/scripts/patch-artex-auth.py" "$WORK_DIR/artex-src/server/auth.go"
+gofmt -w "$WORK_DIR/artex-src/server/auth.go" "$WORK_DIR/artex-src/server/routes.go" "$WORK_DIR/artex-src/server/artex_mobile_auth_test.go"
 git -C "$WORK_DIR/artex-src" apply --check "$ROOT_DIR/patches/artex-mobile.patch"
 git -C "$WORK_DIR/artex-src" apply "$ROOT_DIR/patches/artex-mobile.patch"
 
