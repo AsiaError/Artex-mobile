@@ -63,7 +63,7 @@ jobs:
           VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/artex-mobile-v2.2.0-arm64.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/artex-mobile-${{ steps.prep.outputs.version_name }}-arm64.apk
           (cd dist && sha256sum artex-mobile-v2.2.0-arm64.apk > SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
@@ -80,6 +80,6 @@ jobs:
           tag_name: v${{ steps.prep.outputs.version_name }}
           name: ARTEX Mobile v${{ steps.prep.outputs.version_name }}
           files: |
-            dist/artex-mobile-v2.2.0-arm64.apk
+            dist/artex-mobile-${{ steps.prep.outputs.version_name }}-arm64.apk
             dist/SHA256SUMS.txt
           generate_release_notes: true
