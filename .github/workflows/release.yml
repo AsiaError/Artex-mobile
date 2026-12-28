@@ -56,6 +56,27 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Configure stable Android release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARTEX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARTEX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ARTEX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ARTEX_KEY_PASSWORD }}
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: ARTEX_${name}"
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/artex-mobile-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "ARTEX_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "ARTEX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ARTEX_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ARTEX_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Build ARTEX Mobile APK
         run: |
           chmod +x scripts/build-all.sh scripts/build-runtime.py
