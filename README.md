@@ -11,7 +11,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 | **Embedded PostgreSQL 18.7** | Self-contained bionic `aarch64` PostgreSQL 18.7 runtime (with `plpgsql`, `pgcrypto`, `pg_trgm`, `citext`, `hstore`, `btree_gin`, etc.) patched to run inside `/data/data/com.artexm/files/usr` |
 | **Embedded Shell Runtime** | Bundled `bash`, `coreutils`, `curl`, `grep`, `sed`, `psql`, OpenSSL, ICU & CA certificates |
 | **Built-in Background Service** | Android Foreground Service + WakeLock + persistent notification (`Restart` / `Stop` actions) |
-| **Built-in Live Terminal** | Real-time streaming `[ARTEX]`, `[PG]`, `[SYS]`, `[SH]` logs + filter pills + interactive `bash` / `psql` / `curl` shell |
+| **Background diagnostics** | Captures `[ARTEX]`, `[PG]`, `[SYS]`, `[SH]` logs; native shell is reserved for troubleshooting and is not shown as the main app navigation |
 | **Responsive Mobile Fit** | Custom mobile viewport (`viewport-fit=cover`), safe-area insets for notches/gesture bars, scrollable wide tables & code blocks, fullscreen toggle |
 | **Built-in Skills & Wordlists** | Upstream ARTEX `skills/` and `wordlists/` pre-packaged |
 
@@ -21,7 +21,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 2. Open the APK on your Android phone (`arm64-v8a`, Android 8.0+). Allow *"Install unknown apps"* if prompted.
 3. Launch **ARTEX Mobile**:
    - On first launch, it automatically unpacks PostgreSQL 18.7, the ARTEX `arm64` engine, skills, and wordlists into app-private storage (~10–20 seconds).
-   - It initializes the local PostgreSQL database, starts PostgreSQL on `127.0.0.1:5432`, and starts ARTEX on `127.0.0.1:8787` (MITM proxy on `127.0.0.1:8788`).
+   - It initializes the local PostgreSQL database, starts PostgreSQL on `127.0.0.1:15432`, and starts ARTEX on `127.0.0.1:8787` (MITM proxy on `127.0.0.1:8788`).
 4. Open ARTEX Mobile. The app starts directly in the ARTEX main interface; no username, password, or setup token is required for the on-device WebView. The complete ARTEX navigation is available from the mobile menu.
 
 ## Mobile application behavior
