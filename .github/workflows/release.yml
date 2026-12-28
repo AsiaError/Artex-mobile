@@ -63,12 +63,18 @@ jobs:
           KEY_ALIAS: ${{ secrets.ARTEX_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ARTEX_KEY_PASSWORD }}
         run: |
+          missing=0
           for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing GitHub Actions secret: ARTEX_${name}"
-              exit 1
+              echo "::warning::Missing GitHub Actions secret: ARTEX_${name}"
+              missing=1
             fi
           done
+          if [ "$missing" -eq 1 ]; then
+            echo "RELEASE_SIGNING_AVAILABLE=false" >> "$GITHUB_ENV"
+            echo "Building a debug-signed preview only; no GitHub Release will be published."
+            exit 0
+          fi
           KEYSTORE_PATH="$RUNNER_TEMP/artex-mobile-release.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
@@ -76,6 +82,7 @@ jobs:
           echo "ARTEX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ARTEX_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ARTEX_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "RELEASE_SIGNING_AVAILABLE=true" >> "$GITHUB_ENV"
 
       - name: Build ARTEX Mobile APK
         run: |
@@ -109,10 +116,11 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: artex-mobile-apk
+          name: ${{ env.RELEASE_SIGNING_AVAILABLE == 'true' && 'artex-mobile-release' || 'artex-mobile-preview' }}
           path: dist/
 
       - name: Publish GitHub Release
+        if: env.RELEASE_SIGNING_AVAILABLE == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.prep.outputs.version_name }}
