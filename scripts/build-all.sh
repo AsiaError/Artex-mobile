@@ -31,7 +31,7 @@ else
 fi
 
 echo "[3/5] Building static Next.js web UI..."
-(cd "$WORK_DIR/artex-src/web" && npm ci --ignore-scripts && npm run build:static)
+(cd "$WORK_DIR/artex-src/web" && npm ci --ignore-scripts && NEXT_PUBLIC_ARTEX_MOBILE=1 npm run build:static)
 mkdir -p "$WORK_DIR/artex-src/server/webui/dist"
 rsync -a --delete "$WORK_DIR/artex-src/web/out/" "$WORK_DIR/artex-src/server/webui/dist/"
 
