@@ -15,6 +15,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.ServerSocket
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -165,10 +166,23 @@ class ArtexService : Service() {
         val p = RuntimeInstaller.paths(this)
         val pgPort = AppPrefs.pgPort(this)
 
-        if (isTcpOpen("127.0.0.1", pgPort)) {
+        // Never assume that an open TCP port belongs to ARTEX. Another Android
+        // app may own the configured port; verify PostgreSQL's data_directory before
+        // reusing it, otherwise select a different port and leave the other service alone.
+        if (isOurPostgres(p, pgPort)) {
             AppState.pgHealthy = true
-            AppState.appendLog(LogSource.PG, "PostgreSQL already listening on 127.0.0.1:$pgPort")
+            AppState.appendLog(LogSource.PG, "ARTEX PostgreSQL already listening on 127.0.0.1:$pgPort")
             ensureArtexDatabaseExists(p)
+            return
+        }
+        if (isTcpOpen("127.0.0.1", pgPort) || !isPortBindable("127.0.0.1", pgPort)) {
+            val replacement = findFreePort()
+            AppPrefs.setPgPort(this, replacement)
+            AppState.appendLog(
+                LogSource.PG,
+                "Configured PostgreSQL port $pgPort belongs to another service; ARTEX moved to $replacement without stopping it.",
+            )
+            startLocalPostgres()
             return
         }
 
@@ -294,8 +308,10 @@ class ArtexService : Service() {
         artexProcess = null
 
         val p = RuntimeInstaller.paths(this)
-        if (pgProcess != null || isTcpOpen("127.0.0.1", AppPrefs.pgPort(this))) {
-            AppState.appendLog(LogSource.PG, "Stopping PostgreSQL gracefully…")
+        // Only stop the process we launched or the cluster identified by ARTEX's
+        // own PGDATA. A TCP listener on the configured port is never ours by default.
+        if (pgProcess != null || isLocalPgCtlRunning(p)) {
+            AppState.appendLog(LogSource.PG, "Stopping ARTEX PostgreSQL gracefully…")
             try {
                 val pgCtl = File(p.usrBin, "pg_ctl")
                 if (pgCtl.exists() && File(p.pgData, "PG_VERSION").exists()) {
@@ -342,30 +358,50 @@ class ArtexService : Service() {
 
     private fun ensureFreePorts() {
         val cPort = AppPrefs.consolePort(this)
-        if (isTcpOpen("127.0.0.1", cPort)) {
+        if (!isPortBindable("127.0.0.1", cPort)) {
             val free = findFreePort()
             AppPrefs.setConsolePort(this, free)
-            AppState.appendLog(LogSource.SYS, "Port $cPort busy; switched console port to $free")
+            AppState.appendLog(LogSource.SYS, "Port $cPort is occupied; switched console port to $free")
         }
         val pPort = AppPrefs.proxyPort(this)
-        if (isTcpOpen("127.0.0.1", pPort) || pPort == AppPrefs.consolePort(this)) {
+        if (!isPortBindable("127.0.0.1", pPort) || pPort == AppPrefs.consolePort(this)) {
             val free = findFreePort()
             AppPrefs.setProxyPort(this, free)
-            AppState.appendLog(LogSource.SYS, "Port $pPort busy; switched proxy port to $free")
+            AppState.appendLog(LogSource.SYS, "Port $pPort is occupied; switched proxy port to $free")
         }
         val useExternal = AppPrefs.useExternalDb(this) && AppPrefs.externalDsn(this).isNotBlank()
         if (!useExternal) {
             val dbPort = AppPrefs.pgPort(this)
-            if (isTcpOpen("127.0.0.1", dbPort)) {
+            if (!isPortBindable("127.0.0.1", dbPort)) {
                 val free = findFreePort()
                 AppPrefs.setPgPort(this, free)
-                AppState.appendLog(LogSource.PG, "Port $dbPort busy; switched PostgreSQL port to $free")
+                AppState.appendLog(
+                    LogSource.PG,
+                    "PostgreSQL port $dbPort is already bound by another service; ARTEX will use $free.",
+                )
             }
         }
     }
 
     private fun findFreePort(): Int =
-        java.net.ServerSocket(0).use { it.localPort }
+        ServerSocket().use { socket ->
+            socket.reuseAddress = false
+            socket.bind(InetSocketAddress("127.0.0.1", 0))
+            socket.localPort
+        }
+
+    // A connect probe only detects listeners. Binding the exact address detects
+    // occupied ports even when a service is not accepting connections yet.
+    private fun isPortBindable(host: String, port: Int): Boolean =
+        try {
+            ServerSocket().use { socket ->
+                socket.reuseAddress = false
+                socket.bind(InetSocketAddress(host, port))
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
 
     private fun isTcpOpen(host: String, port: Int): Boolean =
         try {
@@ -376,6 +412,39 @@ class ArtexService : Service() {
         } catch (_: Throwable) {
             false
         }
+
+    private fun isOurPostgres(p: RuntimeInstaller.Paths, port: Int): Boolean {
+        return try {
+            val psql = File(p.usrBin, "psql").absolutePath
+            val pb = ProcessBuilder(
+                psql, "-h", "127.0.0.1", "-p", port.toString(),
+                "-U", "artex", "-d", "postgres", "-tAc", "SHOW data_directory",
+            )
+            pb.environment().putAll(RuntimeInstaller.buildEnv(this))
+            pb.redirectErrorStream(true)
+            val proc = pb.start()
+            val output = proc.inputStream.bufferedReader().use { it.readText() }.trim()
+            proc.waitFor(4, TimeUnit.SECONDS) && proc.exitValue() == 0 &&
+                output == p.pgData.canonicalPath
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isLocalPgCtlRunning(p: RuntimeInstaller.Paths): Boolean {
+        return try {
+            val pgCtl = File(p.usrBin, "pg_ctl")
+            if (!pgCtl.exists() || !File(p.pgData, "PG_VERSION").exists()) return false
+            val pb = ProcessBuilder(pgCtl.absolutePath, "-D", p.pgData.absolutePath, "status")
+            pb.environment().putAll(RuntimeInstaller.buildEnv(this))
+            pb.redirectErrorStream(true)
+            val proc = pb.start()
+            proc.inputStream.bufferedReader().use { it.readText() }
+            proc.waitFor(4, TimeUnit.SECONDS) && proc.exitValue() == 0
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     private fun waitForHttpHealth(urlStr: String, timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
