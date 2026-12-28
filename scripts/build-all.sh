@@ -17,7 +17,7 @@ NEW_PREFIX="/data/data/com.artexm/"
 
 mkdir -p "$WORK_DIR" "$ROOT_DIR/app/src/main/assets"
 
-echo "[1/5] Fetching / verifying ARTEX source..."
+echo "[1/6] Fetching / verifying ARTEX source..."
 if [ ! -d "$WORK_DIR/artex-src/.git" ]; then
   rm -rf "$WORK_DIR/artex-src"
   git clone --no-checkout "$ARTEX_REPO" "$WORK_DIR/artex-src"
@@ -28,18 +28,18 @@ git -C "$WORK_DIR/artex-src" reset --hard "$ARTEX_REF"
 git -C "$WORK_DIR/artex-src" clean -fdx
 echo "Pinned ARTEX upstream commit: $(git -C "$WORK_DIR/artex-src" rev-parse HEAD)"
 
-echo "[2/5] Applying Android mobile patches..."
+echo "[2/6] Applying Android mobile patches..."
 cp "$ROOT_DIR/patches/android_mobile.go" "$WORK_DIR/artex-src/cmd/artex/android_mobile.go"
 python3 "$ROOT_DIR/scripts/patch-artex-auth.py" "$WORK_DIR/artex-src/server/auth.go"
 git -C "$WORK_DIR/artex-src" apply --check "$ROOT_DIR/patches/artex-mobile.patch"
 git -C "$WORK_DIR/artex-src" apply "$ROOT_DIR/patches/artex-mobile.patch"
 
-echo "[3/5] Building static Next.js web UI..."
+echo "[3/6] Building static Next.js web UI..."
 (cd "$WORK_DIR/artex-src/web" && npm ci --ignore-scripts && NEXT_PUBLIC_ARTEX_MOBILE=1 npm run build:static)
 mkdir -p "$WORK_DIR/artex-src/server/webui/dist"
 rsync -a --delete "$WORK_DIR/artex-src/web/out/" "$WORK_DIR/artex-src/server/webui/dist/"
 
-echo "[4/5] Testing ARTEX server middleware and routes..."
+echo "[4/6] Testing ARTEX server middleware and routes..."
 (
   cd "$WORK_DIR/artex-src"
   CGO_ENABLED=0 go test ./server
