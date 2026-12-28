@@ -100,7 +100,11 @@ def resolve_deps(pkgs: dict[str, dict[str, str]], roots: list[str]) -> list[str]
                 if cand in pkgs and cand not in SKIP_PACKAGES:
                     chosen = cand
                     break
-            if chosen and chosen not in visited:
+            if chosen is None:
+                alternatives = [re.sub(r"\\s*\\(.*?\\)", "", alt).strip().split(":")[0].strip() for alt in part.split("|")]
+                if not all(candidate in SKIP_PACKAGES for candidate in alternatives):
+                    raise RuntimeError(f"No available package alternative for dependency {part!r} required by {name}")
+            elif chosen not in visited:
                 queue.append(chosen)
     return order
 
