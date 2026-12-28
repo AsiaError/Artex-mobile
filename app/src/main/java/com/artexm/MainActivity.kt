@@ -216,6 +216,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         topBar = buildTopBar()
+        // Full-screen ARTEX UI: native runtime controls are not the app home screen.
+        topBar.visibility = View.GONE
         rootLayout.addView(topBar)
 
         contentFrame = FrameLayout(this).apply {
@@ -233,6 +235,7 @@ class MainActivity : AppCompatActivity() {
         rootLayout.addView(contentFrame)
 
         bottomNav = buildBottomNav()
+        bottomNav.visibility = View.GONE
         rootLayout.addView(bottomNav)
     }
 
@@ -363,7 +366,7 @@ class MainActivity : AppCompatActivity() {
                     if (request?.isForMainFrame == true && AppState.phase == EnginePhase.RUNNING) {
                         handler.postDelayed({
                             if (AppState.phase == EnginePhase.RUNNING) {
-                                view?.loadUrl(AppPrefs.consoleUrl(this@MainActivity))
+                                view?.loadUrl(AppPrefs.consoleUrl(this@MainActivity) + "/function/tasks/")
                             }
                         }, 1500L)
                     }
@@ -966,7 +969,7 @@ class MainActivity : AppCompatActivity() {
             bootOverlay.visibility = View.GONE
             if (!webLoadedOnce) {
                 webLoadedOnce = true
-                webView.loadUrl(AppPrefs.consoleUrl(this))
+                webView.loadUrl(AppPrefs.consoleUrl(this) + "/function/tasks/")
             }
         } else {
             bootOverlay.visibility = View.VISIBLE
