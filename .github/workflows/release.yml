@@ -71,13 +71,13 @@ jobs:
             fi
           done
           if [ "$missing" -eq 1 ]; then
-            echo "RELEASE_SIGNING_AVAILABLE=false" >> "$GITHUB_ENV"
-            echo "Building a debug-signed preview only; no GitHub Release will be published."
-            exit 0
+            echo "::error::Release signing is required. Configure all four ARTEX_* GitHub Actions secrets before running this workflow."
+            exit 1
           fi
           KEYSTORE_PATH="$RUNNER_TEMP/artex-mobile-release.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           echo "ARTEX_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
           echo "ARTEX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ARTEX_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
@@ -124,7 +124,7 @@ jobs:
           path: dist/
 
       - name: Publish GitHub Release
-        if: env.RELEASE_SIGNING_AVAILABLE == 'true'
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.prep.outputs.version_name }}
@@ -133,3 +133,5 @@ jobs:
             dist/artex-mobile-${{ steps.prep.outputs.version_name }}-arm64.apk
             dist/SHA256SUMS.txt
           generate_release_notes: true
+          fail_on_unmatched_files: true
+          make_latest: true
