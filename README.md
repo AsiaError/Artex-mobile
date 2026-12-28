@@ -26,7 +26,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 
 ## Mobile application behavior
 
-- **Main screen**: opens the ARTEX Chat workspace directly. The ARTEX hamburger menu provides the complete Dashboard, Chat, Tasks, Findings, Assets, Agents, Tools, and Settings navigation.
+- **Main screen**: opens the ARTEX Chat workspace directly. The ARTEX hamburger menu provides the complete Dashboard, Chat, Tasks, Findings, Assets, Agents, Tool Execution, Commands, Tools, and Settings navigation.
 - **Background engine**: PostgreSQL and ARTEX continue running in the Android foreground service; task execution and worker status are managed by the ARTEX UI.
 - **Native diagnostics**: startup failures expose a View Logs action; native Console, Terminal, and Control tabs are not shown as the primary interface.
 - **Local access**: the on-device WebView receives passwordless access. LAN clients retain the normal ARTEX authentication and setup-token flow.
@@ -36,7 +36,7 @@ Run the **complete** [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) autonomous 
 1. সরাসরি ডাউনলোড করো: [**`artex-mobile-v2.2.0-mobile.8-arm64.apk`**](https://github.com/AsiaError/Artex-mobile/releases/download/v2.2.0-mobile.8/artex-mobile-v2.2.0-mobile.8-arm64.apk) (59.7 MB) — ফোনে ইনস্টল করো (Termux লাগবে না)।
 2. অ্যাপ ওপেন করলে প্রথমবার ব্যাকগ্রাউন্ডে **PostgreSQL 18.7**, **bash/curl/psql**, আর সম্পূর্ণ **ARTEX** ইঞ্জিন নিজেই সেটআপ ও চালু হয়ে যাবে।
 3. অ্যাপ চালু হলে সরাসরি ARTEX-এর মূল Mobile UI খুলবে; ফোনের লোকাল WebView-তে Username, Password বা Setup Token লাগবে না।
-4. উপরের বাঁ পাশের মেনু থেকে ARTEX-এর Dashboard, Chat, Tasks, Agents, Terminal, Logs, Settings-সহ সব বিভাগ ব্যবহার করা যাবে। ব্যাকগ্রাউন্ড Engine চালু থাকবে।
+4. উপরের বাঁ পাশের মেনু থেকে ARTEX-এর Dashboard, Chat, Tasks, Agents, Tool Execution, Commands, Logs, Settings-সহ সব বিভাগ ব্যবহার করা যাবে। ব্যাকগ্রাউন্ড Engine চালু থাকবে।
 
 ## Android isolation limitation
 
