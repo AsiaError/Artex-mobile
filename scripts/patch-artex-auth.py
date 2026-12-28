@@ -41,6 +41,9 @@ def main() -> None:
     assert old_require_auth in src, "Could not find requireAuth block in server/auth.go"
     src = src.replace(old_require_auth, new_require_auth, 1)
 
+    if '"crypto/subtle"' not in src:
+        assert "import (" in src, "Could not find Go import block"
+        src = src.replace("import (", 'import (\n\t"crypto/subtle"', 1)
     # Restrict passwordless mobile access to loopback clients only. LAN clients
     # must still authenticate even when the phone's console is shared over Wi-Fi.
     helper = """func isMobileLoopbackRequest(r *http.Request) bool {
@@ -49,7 +52,15 @@ def main() -> None:
 \t\thost = r.RemoteAddr
 \t}
 \tip := net.ParseIP(strings.Trim(host, "[]"))
-\treturn ip != nil && ip.IsLoopback()
+\tif ip == nil || !ip.IsLoopback() {
+\t\treturn false
+\t}
+\texpected := os.Getenv("ARTEX_MOBILE_SESSION_TOKEN")
+\tif expected == "" {
+\t\treturn false
+\t}
+\tcookie, err := r.Cookie("artex_mobile_session")
+\treturn err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(expected)) == 1
 }
 
 """
@@ -73,7 +84,7 @@ def main() -> None:
     with open(path, "w", encoding="utf-8") as f:
         f.write(src)
     # Give the Android WebView a client-side session marker. The backend accepts
-    # it only from loopback requests; the normal API and database stay enabled.
+    # it only with the app-private loopback session cookie; LAN auth stays enabled.
     auth_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "web", "src", "lib", "auth.ts")
     with open(auth_path, "r", encoding="utf-8") as f:
         auth_src = f.read()
