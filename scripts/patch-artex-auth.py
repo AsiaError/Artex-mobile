@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Patch BaaRai/ARTEX server/auth.go to allow passwordless local mobile mode when ARTEX_MOBILE_NO_AUTH=1."""
 
+import os
 import sys
 
 def main() -> None:
@@ -80,7 +81,7 @@ def main() -> None:
         f.write(src)
     # Give the Android WebView a client-side session marker. The backend accepts
     # it only from loopback requests; the normal API and database stay enabled.
-    auth_path = path.rsplit("/", 1)[0] + "/web/src/lib/auth.ts"
+    auth_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "web", "src", "lib", "auth.ts")
     with open(auth_path, "r", encoding="utf-8") as f:
         auth_src = f.read()
     old_token = 'return localStorage.getItem(TOKEN_KEY) ?? (process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null);'
