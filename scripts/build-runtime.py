@@ -101,7 +101,7 @@ def resolve_deps(pkgs: dict[str, dict[str, str]], roots: list[str]) -> list[str]
                     chosen = cand
                     break
             if chosen is None:
-                alternatives = [re.sub(r"\\s*\\(.*?\\)", "", alt).strip().split(":")[0].strip() for alt in part.split("|")]
+                alternatives = [re.sub(r"\s*\(.*?\)", "", alt).strip().split(":")[0].strip() for alt in part.split("|")]
                 if not all(candidate in SKIP_PACKAGES for candidate in alternatives):
                     raise RuntimeError(f"No available package alternative for dependency {part!r} required by {name}")
             elif chosen not in visited:
