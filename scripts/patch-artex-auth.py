@@ -55,7 +55,7 @@ def main() -> None:
 \tif ip == nil || !ip.IsLoopback() {
 \t\treturn false
 \t}
-\texpected := os.Getenv("ARTEX_MOBILE_SESSION_TOKEN")
+\texpected := artexMobileSessionToken
 \tif expected == "" {
 \t\treturn false
 \t}
@@ -64,6 +64,19 @@ def main() -> None:
 }
 
 """
+    # Capture the token in memory, then remove it from the process environment so
+    # agent shell children do not inherit the local WebView credential.
+    token_init = """var artexMobileSessionToken = os.Getenv("ARTEX_MOBILE_SESSION_TOKEN")
+
+func init() {
+\t_ = os.Unsetenv("ARTEX_MOBILE_SESSION_TOKEN")
+}
+
+"""
+    if "var artexMobileSessionToken =" not in src:
+        token_insert = "func isMobileLoopbackRequest("
+        assert token_insert in src, "Could not find mobile session helper"
+        src = src.replace(token_insert, token_init + token_insert, 1)
     insert_before = "func (s *Server) requireAuth("
     assert insert_before in src, "Could not find requireAuth declaration"
     if "func isMobileLoopbackRequest(" not in src:
