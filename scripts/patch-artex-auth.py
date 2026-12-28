@@ -198,6 +198,9 @@ func TestArtexMobileRequireAuthAllowsOnlyPrivateLoopbackSession(t *testing.T) {
 		if !ok || pr.Username != artexUsername || pr.UserID != 1 {
 			t.Errorf("unexpected mobile principal: %+v, present=%v", pr, ok)
 		}
+		if pr.IssuedAt.IsZero() || !pr.ExpiresAt.After(pr.IssuedAt) {
+			t.Errorf("mobile principal has invalid session timestamps: %+v", pr)
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
