@@ -69,7 +69,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
           echo "$BADGING" | grep -F "name='com.artexm'"
-          VERSION_NAME=$(grep -E 'versionName\\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\\1/')
+          VERSION_NAME=$(grep -E 'versionName[[:space:]]*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\\1/')
           echo "$BADGING" | grep -F "versionName='$VERSION_NAME'"
           echo "$BADGING" | grep -F "native-code: 'arm64-v8a'"
 
@@ -79,8 +79,9 @@ jobs:
           VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/artex-mobile-${{ steps.prep.outputs.version_name }}-arm64.apk
-          (cd dist && sha256sum artex-mobile-v2.2.0-arm64.apk > SHA256SUMS.txt)
+          APK_NAME="artex-mobile-${VERSION_NAME}-arm64.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/$APK_NAME"
+          (cd dist && sha256sum "$APK_NAME" > SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
 
