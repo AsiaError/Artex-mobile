@@ -977,15 +977,26 @@ class MainActivity : AppCompatActivity() {
     private fun loadMobileHome() {
         val baseUrl = AppPrefs.consoleUrl(this)
         val token = AppPrefs.mobileSessionToken(this)
-        val cookie = "artex_mobile_session=$token; Path=/; SameSite=Strict; HttpOnly"
-        CookieManager.getInstance().setCookie(baseUrl, cookie) { accepted ->
-            CookieManager.getInstance().flush()
-            if (accepted) {
+        val cookieManager = CookieManager.getInstance()
+        val cookie = "artex_mobile_session=$token; Path=/; SameSite=Lax; HttpOnly"
+        cookieManager.setCookie(baseUrl, cookie) { accepted ->
+            cookieManager.flush()
+            val storedCookies = cookieManager.getCookie(baseUrl).orEmpty()
+            val sessionCookieReady = storedCookies.split(";").any { it.trim() == "artex_mobile_session=$token" }
+            if (accepted && sessionCookieReady) {
+                AppState.appendLog(LogSource.SYS, "Private WebView session cookie established.")
                 webView.loadUrl("$baseUrl/chat/")
             } else {
-                AppState.appendLog(LogSource.SYS, "Unable to establish the private local WebView session.", isError = true)
+                AppState.appendLog(
+                    LogSource.SYS,
+                    "Unable to persist the private WebView session cookie (accepted=$accepted, stored=${sessionCookieReady}).",
+                    isError = true,
+                )
                 bootTitle.text = "Unable to open secure local session"
-                bootMessage.text = "Restart ARTEX Mobile and try again."
+                bootMessage.text = "The private local session could not be established. Restart ARTEX Mobile and try again."
+                bootProgress.visibility = View.GONE
+                bootActionBtn.text = "Retry Open"
+                bootActionBtn.visibility = View.VISIBLE
                 bootOverlay.visibility = View.VISIBLE
             }
         }
