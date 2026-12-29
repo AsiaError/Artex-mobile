@@ -355,12 +355,37 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    if (url != null) {
+                        AppState.appendLog(LogSource.SYS, "WebView navigation started: $url")
+                    }
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    if (url != null) {
+                        AppState.appendLog(LogSource.SYS, "WebView navigation finished: $url")
+                    }
                     injectMobileResponsiveCss(view)
                     if (AppState.phase == EnginePhase.RUNNING) {
                         bootOverlay.visibility = View.GONE
                     }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: android.webkit.WebResourceResponse?,
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        AppState.appendLog(
+                            LogSource.SYS,
+                            "WebView main-frame HTTP error ${errorResponse?.statusCode ?: -1} at ${request.url}",
+                            isError = true,
+                        )
+                    }
+                    super.onReceivedHttpError(view, request, errorResponse)
                 }
 
                 override fun onReceivedError(
@@ -410,6 +435,13 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                    if (consoleMessage != null && consoleMessage.messageLevel() != ConsoleMessage.MessageLevel.LOG) {
+                        AppState.appendLog(
+                            LogSource.SYS,
+                            "WebView JS ${consoleMessage.messageLevel()}: ${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})",
+                            isError = consoleMessage.messageLevel() == ConsoleMessage.MessageLevel.ERROR,
+                        )
+                    }
                     return true
                 }
             }
