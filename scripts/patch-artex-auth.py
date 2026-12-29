@@ -242,7 +242,15 @@ func TestArtexMobilePermissionFallbackUsesSameSessionGate(t *testing.T) {
     with open(auth_path, "r", encoding="utf-8") as f:
         auth_src = f.read()
     old_token = 'return localStorage.getItem(TOKEN_KEY) ?? (process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null);'
-    new_token = 'return localStorage.getItem(TOKEN_KEY) ?? (process.env.NEXT_PUBLIC_ARTEX_MOBILE === "1" ? "artex-mobile-local" : process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null);'
+    new_token = '''const stored = localStorage.getItem(TOKEN_KEY);
+    if (stored) return stored;
+    if (process.env.NEXT_PUBLIC_ARTEX_MOBILE === "1") {
+      // Persist the mobile marker immediately: api-fetch reads localStorage directly,
+      // while the layout guard calls auth.getToken(). Both must see the same session.
+      localStorage.setItem(TOKEN_KEY, "artex-mobile-local");
+      return "artex-mobile-local";
+    }
+    return process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null;'''
     assert old_token in auth_src, "Could not find auth token fallback"
     auth_src = auth_src.replace(old_token, new_token, 1)
     with open(auth_path, "w", encoding="utf-8") as f:
