@@ -248,6 +248,11 @@ func TestArtexMobilePermissionFallbackUsesSameSessionGate(t *testing.T) {
       // Persist the mobile marker immediately: api-fetch reads localStorage directly,
       // while the layout guard calls auth.getToken(). Both must see the same session.
       localStorage.setItem(TOKEN_KEY, "artex-mobile-local");
+      // Next.js proxy checks the artex_token cookie before rendering protected routes.
+      // Set the same non-secret marker that auth.setToken() writes, or /chat and /login
+      // redirect to each other and the WebView flashes a blank page repeatedly.
+      const secure = window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `${TOKEN_KEY}=1; path=/; max-age=604800; SameSite=Lax${secure}`;
       return "artex-mobile-local";
     }
     return process.env.NEXT_PUBLIC_MOCK === "1" ? "mock-demo" : null;'''
